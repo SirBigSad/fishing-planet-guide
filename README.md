@@ -32,6 +32,14 @@ When Norway reaches Switch, change `plat:"pc"` to `plat:"all"` on Skårland Fjor
 ---
 Unofficial fan project. Not affiliated with Fishing Planet LLC. Data sources: fishingplanetdb.wiki, official Fishing Planet news (Steam / fishingplanet.com), the Nintendo eShop listing. Data current to Nov 30, 2026.
 
+### v2 changes
+- Switch mode now fully hides PC-only fish, waterways, items, setups, licenses and text, with a red Switch theme and mode banner (PC mode is blue)
+- PC/Switch availability chips on every fish and location
+- Your level: locked/unlocked waterways, "My level" filter, next-unlock hint
+- ★ Targets list, sort by unlock level, search by bait or lure
+- Per-waterway progress bars and an overall progress bar
+- The APK shows a banner when a newer version is on GitHub
+
 ## Android APK
 
 The file `.github/workflows/build-apk.yml` makes GitHub build a real Android app (APK) every time you change something in the repo.

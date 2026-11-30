@@ -4,6 +4,9 @@
    Setups are expert guidance built per fish "archetype"; exact lure SKUs change with patches. */
 
 const DATA_UPDATED = "Nov 30, 2026";
+const LEVEL_CAP = {pc:110, switch:100};
+/* baits that only exist for Skårland Fjord (Norway) — PC/PS/Xbox for now */
+const NORWAY_BAITS = ["Atlantic Herring","Atlantic Mackerel Cut Baits","Lesser Sand Eel","Seal Blubber"];
 
 /* ---------- WATERWAYS ---------- */
 // plat: "all" = PC + Switch, "pc" = PC (and PS/Xbox) only right now
@@ -116,7 +119,7 @@ const SETUPS = {
  muskie:{t:"Muskie (incl. Tiger & Clear)",icon:"👑",rod:"Heavy/X-heavy casting rod 2.3–2.6 m, 40–150 g",reel:"Large baitcaster, drag ≥ 12–15 kg",line:"Braid 27–36 kg (60–80 lb)",leader:"Steel/titanium 25+ kg",hook:"#4/0–#8/0",float:"Big float for live suckers/large minnows",bait:["Large Minnows","Large Cutbait"],lures:["Bucktails","Jerkbaits","Swimbaits","Big Minnows","Plugs","Big Spinnerbaits"],how:"Fish of 10,000 casts: cover water with big lures. Muskie follow lures — use Stop & Go and erratic twitches at the end of the retrieve. Fight with the rod low; keep steady pressure.",when:"Low light, overcast, wind.",drag:"High (set below line test!)"},
  zander:{t:"Walleye, zander, sauger",icon:"🌙",rod:"Medium spinning rod 2.1–2.7 m, 7–35 g",reel:"Spinning 2500–3000",line:"Braid 7–11 kg",leader:"Fluoro 4–7 kg (zander teeth are small; fluoro is fine)",hook:"#2–#2/0",float:"Float at dusk with live minnow just off bottom",bait:["Small Minnows","Night Crawlers","Leeches"],lures:["Shads / Grubs / Saltwater Twisters on jigheads","Crankbaits (deep)","Minnows","Jigging Spoons"],how:"Bottom-oriented: cast, let the jig hit bottom, then Lift & Drop. Bites come on the drop — watch the line. Deep crankbaits trolled/retrieved along drop-offs also work.",when:"Dawn, dusk and night (Advanced license for night).",drag:"Medium"},
  trout:{t:"Trout, char, grayling, lenok",icon:"🎣",rod:"Ultralight/light spinning rod 1.8–2.4 m, 2–15 g (or float rod)",reel:"Spinning 1000–2500",line:"Fluoro or mono 2–4 kg (4–8 lb)",leader:"Fluoro 2–3 kg",hook:"#6–#12",float:"Light float, drift with current",bait:["Artificial Salmon Eggs","Natural Eggs","Caddis Larva","Mayflies","Red Worms","Grasshoppers","Brown Trout Eggs"],lures:["Spinners #0–#3","Nano/Narrow/Flat Spoons","Minnows (small)","Nymphs","Mini Cranks","Larvae"],how:"Clear water = light line. Cast upstream/across and retrieve with current. Stop & Go spinners. Float-drift eggs through riffles. Lake trout & big char go deep — heavier spoons/jigs and 5–7 kg line.",when:"Morning & evening; overcast.",drag:"Low (light line breaks fast)"},
- salmon:{t:"Salmon, steelhead, sea trout",icon:"🐉",rod:"Medium-heavy spinning rod 2.4–3.0 m, 15–50 g",reel:"Spinning 3000–4000, drag ≥ 8 kg",line:"Braid 11–18 kg or mono 7–9 kg",leader:"Fluoro 7–9 kg",hook:"#1–#3/0",float:"Float-drift rig for eggs/spawn sacks",bait:["Spawn Sack","Natural Eggs","Artificial Salmon Eggs","Shrimp","Lesser Sand Eel (Norway)"],lures:["Casting Spoons","Spinners #3–#5","Minnows","Plugs","Jigging Spoons"],how:"Find runs and pools. Cast across current, let the spoon swing downstream. Salmon jump and run hard — let them run, recover line when they stop. Steelhead respond well to float-drifted eggs.",when:"Morning; cloudy days.",drag:"Medium"},
+ salmon:{t:"Salmon, steelhead, sea trout",icon:"🐉",rod:"Medium-heavy spinning rod 2.4–3.0 m, 15–50 g",reel:"Spinning 3000–4000, drag ≥ 8 kg",line:"Braid 11–18 kg or mono 7–9 kg",leader:"Fluoro 7–9 kg",hook:"#1–#3/0",float:"Float-drift rig for eggs/spawn sacks",bait:["Spawn Sack","Natural Eggs","Artificial Salmon Eggs","Shrimp","Lesser Sand Eel (Norway, PC)"],lures:["Casting Spoons","Spinners #3–#5","Minnows","Plugs","Jigging Spoons"],how:"Find runs and pools. Cast across current, let the spoon swing downstream. Salmon jump and run hard — let them run, recover line when they stop. Steelhead respond well to float-drifted eggs.",when:"Morning; cloudy days.",drag:"Medium"},
  lightspin:{t:"Light predators (shad, whitefish, sleeper)",icon:"✨",rod:"Light spinning or float rod 2.1–3.5 m, 3–15 g",reel:"Spinning 1500–2500",line:"Mono/fluoro 2–4 kg",leader:"Fluoro 2 kg",hook:"#6–#12",float:"Small float, mid-depth",bait:["Maggots","Bloodworms","Caddis Larva","Red Worms","Small Minnows"],lures:["Nano Spinners","Small Spoons","Mini Cranks","Larvae","Nymphs"],how:"Small, quick presentations. Shad and whitefish school — a small spoon or nymph retrieved steadily will find them. Float with larvae for whitefish.",when:"Daytime.",drag:"Low"},
  spinpred:{t:"Schooling predators (asp, white/yellow bass)",icon:"⚡",rod:"Medium-light/medium spinning 2.1–2.7 m, 5–30 g",reel:"Spinning 2500",line:"Braid 5–9 kg",leader:"Fluoro 3–5 kg",hook:"#4–#1/0",float:"—",bait:["Small Minnows","Shiners"],lures:["Casting Spoons","Spinners","Minnows","Mini Cranks","Jigging Spoons"],how:"Look for surface activity. Long casts with spoons, fast retrieve. Asp love fast lures near the surface in current.",when:"Morning/evening feeding frenzies.",drag:"Medium"},
  cyprinid:{t:"Coarse fish (bream, roach, tench, barbel…)",icon:"🍞",rod:"Feeder/bottom rod 3.0–3.9 m (or match/float rod)",reel:"Spinning 2500–4000 (bait-runner style for bottom)",line:"Mono 3–6 kg",leader:"Mono 2–4 kg",hook:"#8–#14 (barbel/tench #4–#8)",float:"Waggler/float with bait on bottom; or feeder basket",bait:["Maggots","Caster Maggots","Corn","Sweet Corn","Bread","Pearl Barley","Peas","Bloodworms","Red Worms","Pellets (barbel)"],lures:["—"],how:"Feed the swim! Use a feeder with groundbait to pull fish in, then cast to the same spot every time. Put the rod on a rod stand and watch the tip / float. Barbel & tench: heavier hooks with pellets/worms on the bottom.",when:"Morning & evening; bream at night.",drag:"Low–medium"},
@@ -284,7 +287,7 @@ Greenback Cutthroat Trout|CTU|Rocky Lake|trout|
 Greenland Halibut|CTU|Skårland Fjord|coldbottom|
 Greenland Shark|YCTU|Skårland Fjord|shark|Deep, slow; Seal Blubber.
 Grouperzilla|M|Kaiji No Ri|reef|
-Guadalupe Bass|CTU|Lone Star Lake|bass|Added in the Lone Star rework.
+Guadalupe Bass|CTU|Lone Star Lake|bass|
 Gudgeon|C|Dnipro River;Lesni Vila Fishery|micro|
 Haddock|CTU|Skårland Fjord|coldbottom|
 Helgaflut|M|Skårland Fjord|coldbottom|Monster halibut.
@@ -394,7 +397,7 @@ Tench|CTU|Lesni Vila Fishery;Sander Baggersee Lake+|cyprinid|
 Terror Tarpon|M|Everglades|tarpon|
 Thicklip Grey Mullet|CTU|Ghent-Terneuzen Canal|cyprinid|Bread on a float.
 Thorn-Ripper|M|Dnipro River|monster|
-Threadfin Shad|CT|Lone Star Lake|micro|Added in the Lone Star rework.
+Threadfin Shad|CT|Lone Star Lake|micro|
 Tiger Muskie|CTU|Saint-Croix Lake|muskie|
 Tiger Trout|CTU|Saint-Croix Lake|trout|
 Trahira|CTU|Marron River;Amazonian Maze|toothy|
@@ -433,9 +436,9 @@ const ITEM_CATS = [
   {n:"Casting rods",w:"Rods for baitcasting reels; more power and accuracy for heavy lures.",h:"Use for bass, muskie, peacock bass, big topwater. Pair ONLY with baitcasting reels.",t:"Higher max load than similar spinning rods."},
   {n:"Bottom / feeder rods",w:"Long rods with sensitive tips for sinker and feeder rigs.",h:"Cast, place on a rod stand, watch the tip/bite indicator. Add a feeder + groundbait to attract fish.",t:"Main rod for carp, bream, catfish, sturgeon."},
   {n:"Carp rods",w:"Heavy bottom rods built for long casts and big carp.",h:"Use with big-pit reels, hair rigs, boilies, rod stands and bite alarms.",t:"Weeping Willow Fisheries is built around these."},
-  {n:"Saltwater spinning / casting rods",w:"Corrosion-proof, high-load rods for inshore and reef fishing.",h:"Use saltwater reels and braid. Needed for Blue Crab Island, Japan, Maldives, Norway.",t:""},
+  {n:"Saltwater spinning / casting rods",w:"Corrosion-proof, high-load rods for inshore and reef fishing.",h:"Use saltwater reels and braid. Needed for Blue Crab Island, Japan, Maldives{pc:, and Norway (PC)}.",t:""},
   {n:"Trolling rods",w:"Rods made to sit in the boat's rod holders while you drive.",h:"Set lure, put rod in a holder, drive at trolling speed. When a rod bends — grab it.",t:"Ocean yachts come with rod holders for trolling."},
-  {n:"Jigging rods",w:"Short, very strong rods for vertical jigging (pilkers, jigging spoons).",h:"Drop to bottom, jerk up, let fall. Bites on the fall.",t:"Core gear in Norway and for amberjack/grouper."},
+  {n:"Jigging rods",w:"Short, very strong rods for vertical jigging (pilkers, jigging spoons).",h:"Drop to bottom, jerk up, let fall. Bites on the fall.",t:"Core gear for amberjack and grouper{pc:, and in Norway (PC)}."},
  ]},
  {id:"reels",name:"Reels",icon:"⚙️",intro:"Key stats: max drag (kg), gear ratio (speed), line capacity. Drag must be HIGHER than what you expect to need but you always set it BELOW the line's breaking strength.",items:[
   {n:"Spinning reels",w:"Fixed-spool reels; size number ≈ capacity (1000 = small, 6000+ = big).",h:"Match to spinning, float and bottom rods. Higher size = more line + drag.",t:""},
@@ -458,7 +461,7 @@ const ITEM_CATS = [
   {n:"Jigheads",w:"Weighted hooks for soft plastics (shads, grubs, twisters, worms, slugs).",h:"Heavier jighead = faster sink/deeper. Use Lift & Drop along the bottom.",t:""},
   {n:"Bullet Sinkers",w:"Cone-shaped sliding weights, 2–70 g (levels 13–76).",h:"Texas-rig worms/craws through weeds.",t:""},
   {n:"Drop Sinkers",w:"Pear-shaped weights, 2–70 g (levels 12–76).",h:"Bottom rigs, drop-shot style presentations.",t:""},
-  {n:"Head Starter Sinkers",w:"Very heavy ocean sinkers, 50–350 g (levels 86–96).",h:"Get baits down fast in deep ocean water (Japan, Maldives, Norway).",t:""},
+  {n:"Head Starter Sinkers",w:"Very heavy ocean sinkers, 50–350 g (levels 86–96).",h:"Get baits down fast in deep ocean water (Japan, Maldives{pc:, Norway (PC)}).",t:""},
   {n:"Trolling Skirt Heads",w:"Weighted heads 170–255 g (levels 94–99).",h:"Build trolling skirts for big pelagics.",t:""},
   {n:"Floats / bobbers",w:"Bite indicators that hold bait at a set depth.",h:"Set depth so bait is just off the bottom (or mid-water for predators). Bigger float for live bait.",t:"Only on float/match/telescopic rods."},
   {n:"Feeders (cage / method)",w:"Hold groundbait next to your hook.",h:"Cast to the same spot repeatedly to build a feeding area.",t:"Huge catch-rate boost for carp and bream."},
@@ -476,14 +479,14 @@ const ITEM_CATS = [
  {id:"boats",name:"Boats & Kayaks",icon:"🚤",intro:"Boats reach spots you can't cast to from shore. Basic licenses NEVER allow boat fishing, and some Advanced licenses don't either (Alaska, Colorado, Czech, Florida, Louisiana, Netherlands, North Carolina, UK).",items:[
   {n:"Kayaks",w:"Cheap, slow, quiet. Paddle-powered.",h:"Good for early lakes and sneaking into weedy bays.",t:""},
   {n:"Motor boats (3 types)",w:"Faster, more durable; each has its own speed and durability.",h:"Rent or buy in the shop; use on waterways that allow boats.",t:"Boats wear and need fuel/repairs."},
-  {n:"Ocean yachts",w:"Saltwater boats with rod holders for trolling. Fit 2, 3 or 4 friends.",h:"Used for trolling and deep-sea fishing in Japan, Maldives, Norway. Supports Fishing Together.",t:""},
+  {n:"Ocean yachts",w:"Saltwater boats with rod holders for trolling. Fit 2, 3 or 4 friends.",h:"Used for trolling and deep-sea fishing in Japan and Maldives{pc: (and Norway on PC)}. Supports Fishing Together.",t:""},
   {n:"Valkyrie",w:"Ice-breaking boat built for Skårland Fjord's rough-water zones and high waves.",h:"Required to work the rough zones of the fjord.",t:"PC/PS/Xbox only for now.",plat:"pc"},
  ]},
  {id:"accessories",name:"Accessories & Equipment",icon:"🎒",intro:"",items:[
   {n:"Rod stands",w:"Hold bottom/feeder rods so you can run several at once.",h:"Equip, cast, place the rod. Watch tip/alarm. Allowed in many tournaments.",t:""},
   {n:"Bite alarms / bells",w:"Sound when a fish takes the bait.",h:"Use on stands for carp and catfish.",t:""},
   {n:"Torch Flashlights (addon)",w:"Lights in 12 cm and 17 cm sizes (red/green/blue/yellow) plus Enchanted and X-Series versions. Unlock at levels 105–108.",h:"Equip for night fishing visibility.",t:"Level 105+ requires the level-110 cap from the Norway update → PC/PS/Xbox only for now.",plat:"pc"},
-  {n:"Fishing Tablet",w:"In-game device with firmware upgrades unlocked through play.",h:"Gives fishing info/tools; upgrades came with the Norway update.",t:""},
+  {n:"Fishing Tablet",w:"In-game device with firmware upgrades unlocked through play.",h:"Gives fishing info and tools.",t:"{pc:The newest firmware upgrades came with the Norway update (PC first).}"},
   {n:"Echo sounder / sonar",w:"Shows depth and fish on boats.",h:"Find drop-offs, ledges and schools before you drop baits.",t:""},
   {n:"Clothing",w:"Hats, jackets, etc. Mostly cosmetic; some event items (e.g. the free Shark Cap).",h:"Equip in the Inventory character screen.",t:""},
  ]},
@@ -492,8 +495,8 @@ const ITEM_CATS = [
   {n:"Baitcoins (BC)",w:"Premium currency (bought or earned from events/missions).",h:"Buy 'Plus'/'Golden' items, premium gear, licenses, DLC-type perks.",t:"Spend BC on keepnets and permanent upgrades, not consumables."},
   {n:"Premium account",w:"Time-limited boost to XP/credit gains.",h:"Activate before long sessions or events.",t:""},
   {n:"Pond Passes",w:"Let you visit a waterway before you reach its unlock level.",h:"Earned from events (Anniversary), tournaments (participating waterways), and personal offers.",t:"Tournament registration gives passes to all its waterways."},
-  {n:"DLC packs",w:"Give 30- or 60-day access to a waterway plus an Advanced License and Premium for the same period (e.g. Norway packs).",h:"Buy in the platform store.",t:"Japan and Maldives packs were 50% off during the 2026 Anniversary."},
-  {n:"Repair Kits",w:"Fix worn gear. Repair was made easier in the Norway update.",h:"Use from the inventory on worn rods/reels.",t:"Worn gear breaks sooner under load."},
+  {n:"DLC packs",w:"Give 30- or 60-day access to a waterway plus an Advanced License and Premium for the same period (e.g. Japan, Maldives{pc:, Norway (PC)}).",h:"Buy in the platform store.",t:"Japan and Maldives packs were 50% off during the 2026 Anniversary."},
+  {n:"Repair Kits",w:"Fix worn gear.{pc: Repair was made easier in the Norway update (PC first).}",h:"Use from the inventory on worn rods/reels.",t:"Worn gear breaks sooner under load."},
   {n:"Boxes & personal offers",w:"Reward boxes (e.g. Lone Star Welcome Box, Fishing Celebration Box).",h:"Claim from the Personal Offers tab.",t:"Switch/Mobile got a special Fishing Celebration Box during the 2026 Anniversary."},
   {n:"Fireworks",w:"Event collectible (Independence Day) launched on US waterways.",h:"Raise the flag on US waterways daily during the event.",t:""},
  ]},
@@ -643,8 +646,8 @@ const GUIDE = [
  {t:"Float fishing",b:`<ul><li>Set the depth in the tackle settings: bait just off the bottom for bottom feeders, mid-water for predators.</li><li>If the float lies flat, your bait is on the bottom — shorten the depth.</li><li>Strike when the float goes under or moves off sideways.</li></ul>`},
  {t:"Bottom, feeder & carp fishing",b:`<ul><li>Cast, put the rod on a <b>rod stand</b>, and watch the rod tip or bite alarm.</li><li>Use a <b>feeder + groundbait</b> and cast to the <b>same spot</b> every time to build a feeding area.</li><li>Run several rods on stands to catch more.</li><li>Carp: pop-up boilies over weed, sinking boilies on a clean bottom.</li></ul>`},
  {t:"Time, weather & skipping time",b:`<ul><li>Weather has a big effect on fish activity — check the forecast before a trip.</li><li>The <b>Fish Activity Chart</b> on the Local Map (left side of the menu) lets you skip ahead to a more active time.</li><li>After skipping time you have to wait before you can do it again; the wait depends on how many hours you skipped. <b>No cooldown between 9:00 pm and 5:00 am.</b></li><li>Dawn and dusk are the best times for most predators. Catfish, eels, burbot and sturgeon are best at night (Advanced license needed).</li></ul>`},
- {t:"Travel, stays & making money",b:`<ul><li>Each waterway has a travel fare plus a daily stay cost. For example, Skårland Fjord costs 50,000 credits to travel to and 10,000 per game day to stay.</li><li>Fill your keepnet with the most valuable fish you can and sell often. Buy a bigger keepnet early — it pays for itself.</li><li>Use Premium during long sessions.</li><li>Don't buy gear far above your waterway's needs — save for licenses and travel.</li></ul>`},
- {t:"Gear wear & repair",b:`<p>Gear wears down with use and under load. Worn gear breaks more easily. Use <b>Repair Kits</b> (made easier to use in the Norway update) and check durability before trophy hunts.</p>`},
+ {t:"Travel, stays & making money",b:`<ul><li>Each waterway has a travel fare plus a daily stay cost. Fares climb fast: Kaiji No Ri costs 33,000 credits to travel to and Noomaa Kuda Atholhu 40,000{pc:, and Skårland Fjord (PC) costs 50,000 plus 10,000 per game day to stay}.</li><li>Fill your keepnet with the most valuable fish you can and sell often. Buy a bigger keepnet early — it pays for itself.</li><li>Use Premium during long sessions.</li><li>Don't buy gear far above your waterway's needs — save for licenses and travel.</li></ul>`},
+ {t:"Gear wear & repair",b:`<p>Gear wears down with use and under load. Worn gear breaks more easily. Use <b>Repair Kits</b> {pc:(made easier to use in the Norway update — PC first) } and check durability before trophy hunts.</p>`},
  {t:"Boats, sonar & Fishing Together",b:`<ul><li>Boats need a license that allows boat fishing.</li><li>Use the echo sounder to find ledges, drop-offs and schools of fish.</li><li>Ocean yachts hold 2–4 friends (<b>Fishing Together</b>) and have rod holders for trolling.</li></ul>`},
  {t:"Missions, tournaments & events",b:`<ul><li>Missions on each waterway teach techniques and pay well. Monster fish missions need special baits/lures.</li><li>Tournaments (in the Sports tab), e.g. the Mighty Carp Tour and Winter Pike Tour. Registering gives you <b>Pond Passes</b> to every waterway in the tournament, even ones you haven't unlocked.</li><li>Events like the Anniversary send you across all waterways and reward Pond Passes and special items.</li></ul>`},
 ];

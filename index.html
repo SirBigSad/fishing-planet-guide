@@ -13,13 +13,15 @@
 </head>
 <body>
 <header class="top">
-  <div class="brand"><span class="logo">🎣</span><div><h1>Fishing Planet Guide</h1><small id="progress">0 caught</small></div></div>
+  <div class="brand"><span class="logo">🎣</span><div><h1>Fishing Planet Guide</h1><small id="progress">0 caught</small><div class="progbar"><i id="progbar"></i></div></div></div>
   <div class="seg" role="radiogroup" aria-label="Platform">
     <button data-plat="all" role="radio">Both</button>
     <button data-plat="pc" role="radio">PC</button>
     <button data-plat="switch" role="radio">Switch</button>
   </div>
 </header>
+<div id="modebar" class="modebar" role="status"></div>
+<div id="updbar" class="updbar" hidden></div>
 
 <main id="view" tabindex="-1"></main>
 
@@ -40,6 +42,7 @@
   <button data-tab="guide"><span>📘</span>Guide</button>
 </nav>
 
+<script src="version.js"></script>
 <script src="data.js"></script>
 <script src="app.js"></script>
 </body>

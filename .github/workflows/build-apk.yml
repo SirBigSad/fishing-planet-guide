@@ -34,6 +34,7 @@ jobs:
 
           # copy the web app into the APK (works offline)
           cp index.html styles.css data.js app.js icon.svg manifest.webmanifest $A/app/src/main/assets/www/
+          echo "window.APP_BUILD = ${{ github.run_number }};" > $A/app/src/main/assets/www/version.js
 
           cat > $A/settings.gradle <<'G'
           pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
