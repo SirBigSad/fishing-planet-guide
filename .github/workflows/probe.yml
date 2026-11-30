@@ -9,10 +9,24 @@ jobs:
       - run: |
           UA="FP-Guide data refresh (https://github.com/SirBigSad/fishing-planet-guide)"
           A="https://wiki.fishingplanet.com/api.php"
-          q(){ echo; echo "################ $1"; curl -sL -A "$UA" "$A?$1&format=json&formatversion=2" | python3 -c "import sys,json;d=json.load(sys.stdin);print(json.dumps(d,ensure_ascii=False)[:${2:-3000}])"; }
-          q "action=parse&page=Rods&prop=links" 3000
-          q "action=parse&page=Spinning_rods&prop=wikitext" 4000
-          q "action=parse&page=Reels&prop=links" 2500
-          q "action=parse&page=Lines&prop=links" 1500
-          q "action=query&list=allpages&aplimit=500&apfilterredir=nonredirects" 9000
-          q "action=query&list=search&srsearch=max%20drag&srlimit=20" 3000
+          curl -sL -A "$UA" "$A?action=parse&page=Main_page&prop=links&format=json&formatversion=2" | python3 -c "import sys,json;print('MAIN LINKS:',[l['title'] for l in json.load(sys.stdin)['parse']['links']])"
+          for P in Spinning_rods Spinning_reels Monofilament_fishing_lines; do
+          curl -sL -A "$UA" "$A?action=parse&page=$P&prop=text&format=json&formatversion=2" -o p.json
+          P=$P python3 - <<'PY'
+          import json,re,html,os
+          h=json.load(open('p.json'))['parse']['text']
+          print("\n################",os.environ['P'],"html len",len(h))
+          tables=re.findall(r'<table.*?</table>',h,flags=re.S)
+          print("tables:",len(tables))
+          def rows(t):
+              out=[]
+              for tr in re.findall(r'<tr.*?</tr>',t,flags=re.S):
+                  cells=[re.sub(r'\s+',' ',html.unescape(re.sub(r'<[^>]+>',' ',c))).strip() for c in re.findall(r'<t[hd][^>]*>(.*?)</t[hd]>',tr,flags=re.S)]
+                  out.append(cells)
+              return out
+          for t in tables[:2]:
+              for r in rows(t)[:40]:
+                  print(" | ".join(c[:90] for c in r))
+              print("-----")
+          PY
+          done
