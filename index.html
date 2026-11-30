@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Fishing Planet Field Guide</title>
+<meta name="description" content="Unofficial Fishing Planet guide: every fish, location, item, optimal setups, and PC vs Switch differences.">
+<meta name="theme-color" content="#0b1620">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="logo">🎣</span><div><h1>Fishing Planet Guide</h1><small id="progress">0 caught</small></div></div>
+  <div class="seg" role="radiogroup" aria-label="Platform">
+    <button data-plat="all" role="radio">Both</button>
+    <button data-plat="pc" role="radio">PC</button>
+    <button data-plat="switch" role="radio">Switch</button>
+  </div>
+</header>
+
+<main id="view" tabindex="-1"></main>
+
+<div id="sheet" class="sheet" hidden>
+  <div class="sheet-backdrop" data-close></div>
+  <div class="sheet-panel" role="dialog" aria-modal="true">
+    <button class="sheet-close" data-close aria-label="Close">✕</button>
+    <div id="sheet-body"></div>
+  </div>
+</div>
+
+<nav class="tabs" aria-label="Sections">
+  <button data-tab="fish"><span>🐟</span>Fish</button>
+  <button data-tab="places"><span>🗺️</span>Places</button>
+  <button data-tab="items"><span>🎒</span>Items</button>
+  <button data-tab="setups"><span>🧰</span>Setups</button>
+  <button data-tab="platform"><span>🆚</span>PC/Switch</button>
+  <button data-tab="guide"><span>📘</span>Guide</button>
+</nav>
+
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

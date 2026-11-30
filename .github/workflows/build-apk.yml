@@ -1,0 +1,211 @@
+# Builds an Android APK of the Fishing Planet Guide and publishes it on the Releases page.
+# Runs automatically every time you change files on the main branch (or tap "Run workflow").
+name: Build Android APK
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Create Android project
+        run: |
+          set -e
+          A=android
+          mkdir -p $A/app/src/main/java/com/fpguide/app $A/app/src/main/assets/www \
+                   $A/app/src/main/res/values $A/app/src/main/res/drawable $A/app/src/main/res/mipmap-anydpi-v26
+
+          # copy the web app into the APK (works offline)
+          cp index.html styles.css data.js app.js icon.svg manifest.webmanifest $A/app/src/main/assets/www/
+
+          cat > $A/settings.gradle <<'G'
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositories { google(); mavenCentral() } }
+          rootProject.name = "FPGuide"
+          include ':app'
+          G
+
+          cat > $A/build.gradle <<'G'
+          plugins { id 'com.android.application' version '8.5.2' apply false }
+          G
+
+          cat > $A/gradle.properties <<'G'
+          org.gradle.jvmargs=-Xmx2048m
+          android.useAndroidX=true
+          G
+
+          cat > $A/app/build.gradle <<'G'
+          plugins { id 'com.android.application' }
+          def runNo = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInteger()
+          android {
+              namespace 'com.fpguide.app'
+              compileSdk 34
+              defaultConfig {
+                  applicationId 'com.fpguide.app'
+                  minSdk 24
+                  targetSdk 34
+                  versionCode runNo
+                  versionName "1.0." + runNo
+              }
+              signingConfigs {
+                  release {
+                      storeFile file('release.keystore')
+                      storePassword 'fpguide123'
+                      keyAlias 'fpguide'
+                      keyPassword 'fpguide123'
+                  }
+              }
+              buildTypes {
+                  release { minifyEnabled false; signingConfig signingConfigs.release }
+              }
+              compileOptions {
+                  sourceCompatibility JavaVersion.VERSION_17
+                  targetCompatibility JavaVersion.VERSION_17
+              }
+          }
+          G
+
+          cat > $A/app/src/main/AndroidManifest.xml <<'G'
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <uses-permission android:name="android.permission.INTERNET" />
+              <application
+                  android:label="FP Guide"
+                  android:icon="@mipmap/ic_launcher"
+                  android:roundIcon="@mipmap/ic_launcher"
+                  android:theme="@android:style/Theme.Material.NoActionBar"
+                  android:allowBackup="true">
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true"
+                      android:configChanges="orientation|screenSize|keyboardHidden|uiMode">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          G
+
+          cat > $A/app/src/main/java/com/fpguide/app/MainActivity.java <<'G'
+          package com.fpguide.app;
+
+          import android.app.Activity;
+          import android.content.Intent;
+          import android.graphics.Color;
+          import android.net.Uri;
+          import android.os.Bundle;
+          import android.webkit.WebChromeClient;
+          import android.webkit.WebResourceRequest;
+          import android.webkit.WebSettings;
+          import android.webkit.WebView;
+          import android.webkit.WebViewClient;
+
+          public class MainActivity extends Activity {
+              private WebView web;
+
+              @Override
+              protected void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+                  getWindow().setStatusBarColor(Color.parseColor("#0b1620"));
+                  getWindow().setNavigationBarColor(Color.parseColor("#0b1620"));
+                  web = new WebView(this);
+                  web.setBackgroundColor(Color.parseColor("#0b1620"));
+                  WebSettings s = web.getSettings();
+                  s.setJavaScriptEnabled(true);
+                  s.setDomStorageEnabled(true);
+                  s.setAllowFileAccess(true);
+                  web.setWebChromeClient(new WebChromeClient());
+                  web.setWebViewClient(new WebViewClient() {
+                      @Override
+                      public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest req) {
+                          Uri u = req.getUrl();
+                          if ("file".equals(u.getScheme())) return false;
+                          try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (Exception e) { }
+                          return true;
+                      }
+                  });
+                  setContentView(web);
+                  if (savedInstanceState != null) web.restoreState(savedInstanceState);
+                  else web.loadUrl("file:///android_asset/www/index.html");
+              }
+
+              @Override
+              protected void onSaveInstanceState(Bundle out) {
+                  super.onSaveInstanceState(out);
+                  web.saveState(out);
+              }
+
+              @Override
+              public void onBackPressed() {
+                  web.evaluateJavascript(
+                      "(function(){var s=document.getElementById('sheet');if(s&&!s.hidden){s.querySelector('[data-close]').click();return 1;}return 0;})()",
+                      r -> { if (!"1".equals(r)) finish(); });
+              }
+          }
+          G
+
+          cat > $A/app/src/main/res/drawable/ic_fg.xml <<'G'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+              <path android:fillColor="#3FC1C9" android:pathData="M28,58c8,-12 22,-18 36,-16 8,1 14,5 18,9l8,-6 -2,13 2,13 -8,-6c-4,4 -10,8 -18,9 -14,2 -28,-4 -36,-16z"/>
+              <path android:fillColor="#0B1620" android:pathData="M42,55m-2.5,0a2.5,2.5 0,1 1,5 0a2.5,2.5 0,1 1,-5 0"/>
+              <path android:fillColor="#F6C453" android:pathData="M53,22h2v20h-2z"/>
+          </vector>
+          G
+
+          cat > $A/app/src/main/res/values/colors.xml <<'G'
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources><color name="ic_bg">#0B1620</color></resources>
+          G
+
+          cat > $A/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml <<'G'
+          <?xml version="1.0" encoding="utf-8"?>
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@color/ic_bg"/>
+              <foreground android:drawable="@drawable/ic_fg"/>
+          </adaptive-icon>
+          G
+
+          # fallback icon for Android 7 (API 24-25)
+          mkdir -p $A/app/src/main/res/mipmap
+          cp $A/app/src/main/res/drawable/ic_fg.xml $A/app/src/main/res/mipmap/ic_launcher.xml
+
+          # signing key (kept stable so new versions install over old ones)
+          echo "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" | base64 -d > $A/app/release.keystore
+
+      - name: Build APK
+        working-directory: android
+        run: gradle assembleRelease --no-daemon
+
+      - name: Rename APK
+        run: cp android/app/build/outputs/apk/release/app-release.apk FishingPlanetGuide.apk
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: Fishing Planet Guide v1.0.${{ github.run_number }}
+          body: |
+            Download **FishingPlanetGuide.apk** below and open it on your Android phone.
+            If Android asks, allow "Install unknown apps" for your browser/files app.
+          files: FishingPlanetGuide.apk
+          make_latest: true
