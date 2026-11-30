@@ -14,7 +14,9 @@ HUBS = ["Rods", "Reels", "Lines", "Equipment", "Tackle", "Floats", "Bobbers", "F
         "Sinkers", "Jig heads", "Jigheads", "Lures", "Baits", "Accessories", "Clothing", "Echo sounders",
         "Tablet", "Swivels", "Bite alarms", "Main page"]
 SKIP = re.compile(r"technolog|brand|tips|patch|^\d|template|location|lake|river|creek|delta|fjord|island|everglades|canal|fishery|maze|atholhu|kaiji", re.I)
-GROUP = [("rod", "Rods"), ("reel", "Reels"), ("line", "Lines"), ("float", "Floats"), ("bobber", "Floats"),
+# Only gear that isn't already in the fishingplanetdb tackle catalog
+INCLUDE = re.compile(r"rods$|reels$|lines$|^Leaders$|groundbait", re.I)
+GROUP = [("groundbait", "Groundbait"), ("rod", "Rods"), ("reel", "Reels"), ("line", "Lines"), ("float", "Floats"), ("bobber", "Floats"),
          ("feeder", "Feeders"), ("leader", "Leaders"), ("boat", "Boats"), ("stand", "Rod stands"),
          ("chum", "Chum & groundbait"), ("groundbait", "Chum & groundbait")]
 
@@ -50,8 +52,10 @@ UNIT = re.compile(r"^\(.*\)$")
 
 def parse_spec(rows):
     """Return list of model dicts, or None if this isn't a spec table."""
-    labels_seen = " ".join(r[0][0] for r in rows if r)
-    if not re.search(r"Required level|Price|Model|Length|Max\.? ?(drag|load)|Test", labels_seen, re.I):
+    firsts = [r[0][0] for r in rows if r]
+    if not any(re.match(r"^(Required level|Price)\b", f, re.I) for f in firsts):
+        return None
+    if any(len(f) > 60 for f in firsts if f):
         return None
     models, ncols, label, section = [], None, "", ""
     data = []
@@ -137,12 +141,19 @@ def main():
             if l.get("ns") == 0 and l.get("exists") and t not in seen and not SKIP.search(t) and "/" not in t:
                 candidates.append(t); seen.add(t)
         time.sleep(0.3)
-    print("candidate pages:", len(candidates))
+    candidates = [c for c in candidates if INCLUDE.search(c)]
+    print("candidate pages:", len(candidates), candidates)
     pages = []
     for title in candidates:
         if title == "Main page": continue
         series, links = parse_page(title)
         time.sleep(0.4)
+        if title == "Feeder rods":
+            d = api(action="parse", page=title, prop="text")
+            ts = re.findall(r"<table.*?</table>", d["parse"]["text"], flags=re.S)
+            for t in ts[:3]:
+                for r in table_rows(t)[:14]: print("   DBG", [c[0][:40] for c in r])
+                print("   DBG ---")
         if series:
             n = sum(len(s["models"]) for s in series)
             print(f"  {title}: {len(series)} series, {n} models | keys: {list(series[0]['models'][0].keys())[:10]}")
