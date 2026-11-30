@@ -8,18 +8,19 @@ jobs:
     steps:
       - run: |
           UA="Mozilla/5.0 (FP-Guide data refresh; github.com/SirBigSad/fishing-planet-guide)"
-          curl -sL -A "$UA" https://fishingplanetdb.wiki/tackle/all -o all.html
+          for u in /bait/amazonian-sardine /lure/13-arrows-deep-runner-6-m-3-0; do curl -sL -A "$UA" "https://fishingplanetdb.wiki$u" -o "$(basename $u).html"; done
           python3 - <<'PY'
-          import re,json
-          s=open('all.html',encoding='utf8',errors='ignore').read()
-          for m in re.findall(r'<script type="application/ld\+json">(.*?)</script>',s,flags=re.S):
-              print("LDJSON:",m[:700]); print()
-          chunks=re.findall(r'self\.__next_f\.push\(\[1,"((?:[^"\\]|\\.)*)"\]\)',s,flags=re.S)
-          txt=''.join(json.loads('"'+c+'"') for c in chunks)
-          print("RSC len",len(txt))
-          for kw in ['Barbless Nano Spoon','unlock','baitcoin','"level"','floating','description','"kind"','"image"']:
-              j=txt.find(kw); print("\n#####",kw,j); 
-              if j>=0: print(txt[max(0,j-500):j+900])
-          # also html snippet around first item
-          j=s.find('Barbless'); print("\n##### HTML around item:\n", s[max(0,j-1500):j+1500])
+          import re,json,html
+          for fn in ['amazonian-sardine.html','13-arrows-deep-runner-6-m-3-0.html']:
+              s=open(fn,encoding='utf8',errors='ignore').read()
+              print("\n==========",fn,len(s))
+              t=re.sub(r'<script.*?</script>|<style.*?</style>','',s,flags=re.S); t=re.sub(r'<[^>]+>','\n',t); t=html.unescape(t)
+              L=[l.strip() for l in t.split('\n') if l.strip()]
+              k=[i for i,l in enumerate(L) if l=='Home']; k=k[1] if len(k)>1 else (k[0] if k else 0)
+              print("\n".join(L[k:k+120]))
+              chunks=re.findall(r'self\.__next_f\.push\(\[1,"((?:[^"\\]|\\.)*)"\]\)',s,flags=re.S)
+              txt=''.join(json.loads('"'+c+'"') for c in chunks)
+              for kw in ['"description"','"fish"','"item":{','"stats"','"properties"']:
+                  j=txt.find(kw); print("\n#####",kw,j)
+                  if j>=0: print(txt[max(0,j-200):j+1200])
           PY
