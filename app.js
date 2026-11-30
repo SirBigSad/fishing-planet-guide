@@ -28,6 +28,8 @@ const state = {
   tab: store.get("tab","fish"),
   plat: store.get("plat","all"),
   caught: new Set(store.get("caught",[])),
+  trophy: new Set(store.get("trophy",[])),
+  unique: new Set(store.get("unique",[])),
   targets: new Set(store.get("targets",[])),
   level: store.get("level",null),
   sort: store.get("sort","az"),
@@ -61,7 +63,9 @@ const unlocked = lvl => state.level==null || lvl<=state.level;
 function updateProgress(){
   const avail = FISH.filter(fishVisible);
   const n = avail.filter(f=>state.caught.has(f.id)).length;
-  $("#progress").textContent = `${n} / ${avail.length} caught${state.level?` · Lv ${state.level}`:""}`;
+  const tr = avail.filter(f=>f.cls.includes("T")), un = avail.filter(f=>f.cls.includes("U"));
+  const nt = tr.filter(f=>state.trophy.has(f.id)).length, nu = un.filter(f=>state.unique.has(f.id)).length;
+  $("#progress").textContent = `🐟 ${n}/${avail.length} · 🏆 ${nt}/${tr.length} · 💎 ${nu}/${un.length}${state.level?` · Lv ${state.level}`:""}`;
   $("#progbar").style.width = (avail.length? (n/avail.length*100):0)+"%";
 }
 
@@ -119,7 +123,7 @@ function wireLevel(rerender){
 function renderFish(){
   const avail = FISH.filter(fishVisible);
   const opts = WATERWAYS.filter(waterVisible).slice().sort((a,b)=>a.lvl-b.lvl).map(w=>`<option value="${esc(w.name)}" ${state.water===w.name?"selected":""}>${esc(w.name)} (Lv ${w.lvl})</option>`).join("");
-  const views = [["all","All"],["todo","Not caught"],["done","Caught"],["targets","★ Targets"]];
+  const views = [["all","All"],["todo","Not caught"],["done","Caught"],["needT","🏆 Need trophy"],["needU","💎 Need unique"],["targets","★ Targets"]];
   if(state.level!=null) views.splice(1,0,["reach","My level"]);
   if(state.plat!=="switch") views.push(["pconly","🖥️ PC only"]);
   if(state.view==="reach" && state.level==null) state.view="all";
@@ -162,6 +166,8 @@ function drawFishList(){
     if(v==="todo" && state.caught.has(f.id)) return false;
     if(v==="done" && !state.caught.has(f.id)) return false;
     if(v==="targets" && !state.targets.has(f.id)) return false;
+    if(v==="needT" && (!f.cls.includes("T") || state.trophy.has(f.id))) return false;
+    if(v==="needU" && (!f.cls.includes("U") || state.unique.has(f.id))) return false;
     if(v==="reach" && !unlocked(f.minLvl)) return false;
     if(v==="pconly" && !f.pcOnly) return false;
     return true;
@@ -178,14 +184,26 @@ function fishCard(f){
   const locked = !unlocked(f.minLvl);
   return `<div class="card ${f.pcOnly?"pcedge":""}" role="button" tabindex="0" data-fish="${f.id}">
     <div class="ic">${s.icon}</div>
-    <div class="main"><div class="ttl">${t?'<span class="star">★</span>':""}${esc(f.name)} ${clsBadges(f.cls)} ${platBadge(f.pcOnly,f.verify)}</div>
+    <div class="main"><div class="ttl">${t?'<span class="star">★</span>':""}${esc(f.name)} ${f.cls.includes("M")?'<span class="badge b-M">Monster</span>':""} ${platBadge(f.pcOnly,f.verify)}</div>
+    ${classToggles(f)}
     <div class="sub">${locked?"🔒 ":""}Lv ${f.minLvl} · ${esc(waters.join(", "))}${f.more?" +more":""}</div>
     <div class="sub bait">🪝 ${esc(s.bait.filter(b=>showItem(PC_ITEM_RE.test(b)))[0]||"")}${s.lures[0]&&s.lures[0]!=="—"?" · "+esc(s.lures[0]):""}</div></div>
     <button class="check ${c?"on":""}" data-check="${f.id}" aria-label="${c?"Caught":"Mark caught"}">${c?"✓":""}</button>
   </div>`;
 }
+function classToggles(f){
+  const out=[];
+  if(f.cls.includes("T")){ const on=state.trophy.has(f.id); out.push(`<button class="ctog t ${on?"on":""}" data-ctog="trophy" data-id="${f.id}" aria-pressed="${on}" aria-label="Trophy caught">${on?"✓":"＋"} 🏆 Trophy</button>`); }
+  if(f.cls.includes("U")){ const on=state.unique.has(f.id); out.push(`<button class="ctog u ${on?"on":""}" data-ctog="unique" data-id="${f.id}" aria-pressed="${on}" aria-label="Unique caught">${on?"✓":"＋"} 💎 Unique</button>`); }
+  return out.length? `<div class="ctogs">${out.join("")}</div>` : "";
+}
+function toggleClass(kind,id){
+  toggleSet(kind,id);
+  if(state[kind].has(id) && !state.caught.has(id)){ state.caught.add(id); store.set("caught",[...state.caught]); updateProgress(); }
+}
 function wireCards(root, redraw){
   root.querySelectorAll("[data-fish]").forEach(b=>b.onclick=()=>openFish(b.dataset.fish));
+  root.querySelectorAll("[data-ctog]").forEach(b=>b.onclick=e=>{e.stopPropagation(); toggleClass(b.dataset.ctog,b.dataset.id); redraw();});
   root.querySelectorAll("[data-check]").forEach(b=>b.onclick=e=>{e.stopPropagation(); toggleSet("caught",b.dataset.check); redraw();});
 }
 function toggleSet(key,id){
@@ -229,6 +247,8 @@ function openFish(id){
     ${availRow(f.pcOnly,f.verify)}
     <div class="actions">
       <button class="btn ${c?"done":"primary"}" id="tog">${c?"✓ Caught":"Mark as caught"}</button>
+      ${f.cls.includes("T")?`<button class="btn ctogbig t ${state.trophy.has(f.id)?"on":""}" data-cls2="trophy">${state.trophy.has(f.id)?"✓ 🏆 Trophy caught":"🏆 Mark trophy"}</button>`:""}
+      ${f.cls.includes("U")?`<button class="btn ctogbig u ${state.unique.has(f.id)?"on":""}" data-cls2="unique">${state.unique.has(f.id)?"✓ 💎 Unique caught":"💎 Mark unique"}</button>`:""}
       <button class="btn ${t?"tgt":""}" id="tgt">${t?"★ Target":"☆ Target"}</button>
       <a class="btn" href="https://fishingplanetdb.wiki/fish/${f.id}" target="_blank" rel="noopener">Exact lures ↗</a>
     </div>
@@ -244,6 +264,7 @@ function openFish(id){
   $("#sheet-body").querySelectorAll("[data-itemgo]").forEach(b=>b.onclick=()=>openItem(b.dataset.itemgo));
   $("#tog").onclick=()=>{toggleSet("caught",f.id); openFish(f.id);};
   $("#tgt").onclick=()=>{toggleSet("targets",f.id); openFish(f.id);};
+  $("#sheet-body").querySelectorAll("[data-cls2]").forEach(b=>b.onclick=()=>{toggleClass(b.dataset.cls2,f.id); openFish(f.id);});
   $("#sheet-body").querySelectorAll("[data-goto]").forEach(b=>b.onclick=()=>{ if(b.dataset.goto) openPlace(b.dataset.goto); });
 }
 
@@ -981,9 +1002,9 @@ function renderGuide(){
     <div class="actions"><button class="btn" id="exp">Export progress</button><button class="btn" id="imp">Import progress</button><button class="btn" id="rst">Reset</button></div></div>
     <p class="foot">${window.APP_BUILD?`App build ${window.APP_BUILD} · `:""}Unofficial fan guide. Not affiliated with Fishing Planet LLC. Sources: fishingplanetdb.wiki, official Fishing Planet news, Nintendo eShop. Data updated ${DATA_UPDATED}.</p>`;
   wireGuideTabs();
-  $("#exp").onclick=()=>{ const t=JSON.stringify({caught:[...state.caught],targets:[...state.targets],level:state.level}); if(navigator.clipboard) navigator.clipboard.writeText(t).then(()=>msg("Copied! Paste it somewhere safe.")).catch(()=>prompt("Copy this:",t)); else prompt("Copy this:",t); };
-  $("#imp").onclick=()=>{ const t=prompt("Paste exported progress:"); if(!t) return; try{ let d=JSON.parse(t); if(Array.isArray(d)) d={caught:d}; state.caught=new Set(d.caught||[]); state.targets=new Set(d.targets||[]); if(d.level) state.level=d.level; store.set("caught",[...state.caught]); store.set("targets",[...state.targets]); store.set("level",state.level); updateProgress(); msg("Imported "+state.caught.size+" caught fish."); }catch(e){ msg("That didn't look right."); } };
-  $("#rst").onclick=()=>{ if(confirm("Clear caught fish, targets and level?")){ state.caught=new Set(); state.targets=new Set(); state.level=null; ["caught","targets"].forEach(k=>store.set(k,[])); store.set("level",null); updateProgress(); } };
+  $("#exp").onclick=()=>{ const t=JSON.stringify({caught:[...state.caught],trophy:[...state.trophy],unique:[...state.unique],targets:[...state.targets],level:state.level}); if(navigator.clipboard) navigator.clipboard.writeText(t).then(()=>msg("Copied! Paste it somewhere safe.")).catch(()=>prompt("Copy this:",t)); else prompt("Copy this:",t); };
+  $("#imp").onclick=()=>{ const t=prompt("Paste exported progress:"); if(!t) return; try{ let d=JSON.parse(t); if(Array.isArray(d)) d={caught:d}; state.caught=new Set(d.caught||[]); state.targets=new Set(d.targets||[]); state.trophy=new Set(d.trophy||[]); state.unique=new Set(d.unique||[]); store.set("trophy",[...state.trophy]); store.set("unique",[...state.unique]); if(d.level) state.level=d.level; store.set("caught",[...state.caught]); store.set("targets",[...state.targets]); store.set("level",state.level); updateProgress(); msg("Imported "+state.caught.size+" caught fish."); }catch(e){ msg("That didn't look right."); } };
+  $("#rst").onclick=()=>{ if(confirm("Clear caught fish, targets and level?")){ state.caught=new Set(); state.trophy=new Set(); state.unique=new Set(); state.targets=new Set(); state.level=null; ["caught","trophy","unique","targets"].forEach(k=>store.set(k,[])); store.set("level",null); updateProgress(); } };
 }
 function msg(m){ sheet(`<h2>Done</h2><p>${esc(m)}</p>`); }
 

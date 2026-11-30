@@ -184,3 +184,10 @@ h3.band{font-size:13px;text-transform:uppercase;letter-spacing:.6px;color:var(--
 .step input:checked+span{text-decoration:line-through;color:var(--muted)}
 ul.tips{padding-left:18px;font-size:14px}
 ul.tips li{margin:6px 0}
+
+.ctogs{display:flex;gap:6px;flex-wrap:wrap;margin:5px 0 2px}
+.ctog{font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px;border:1px dashed var(--line);background:var(--bg2);color:var(--muted);min-height:30px}
+.ctog.t.on{border-style:solid;background:rgba(63,193,201,.18);color:#3fc1c9;border-color:rgba(63,193,201,.6)}
+.ctog.u.on{border-style:solid;background:rgba(246,196,83,.18);color:var(--accent2);border-color:rgba(246,196,83,.6)}
+.btn.ctogbig.t.on{background:rgba(63,193,201,.2);border-color:#3fc1c9;color:#3fc1c9}
+.btn.ctogbig.u.on{background:rgba(246,196,83,.2);border-color:var(--accent2);color:var(--accent2)}
