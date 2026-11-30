@@ -8,12 +8,11 @@ jobs:
     steps:
       - run: |
           UA="FP-Guide data refresh (https://github.com/SirBigSad/fishing-planet-guide)"
-          q(){ echo; echo "################ $1"; curl -sL -A "$UA" "$1" | head -c ${2:-2500}; echo; }
-          for W in https://wiki.fishingplanet.com https://fishingplanet.miraheze.org; do
-            q "$W/api.php?action=query&meta=siteinfo&siprop=statistics&format=json" 800
-            q "$W/w/api.php?action=query&meta=siteinfo&siprop=statistics&format=json" 800
-            q "$W/api.php?action=query&list=allcategories&aclimit=200&acprop=size&format=json" 6000
-            q "$W/w/api.php?action=query&list=allcategories&aclimit=200&acprop=size&format=json" 6000
-          done
-          q "https://wiki.fishingplanet.com/index.php?title=Rods" 400
-          q "https://fishingplanet.miraheze.org/wiki/Rods" 400
+          A="https://wiki.fishingplanet.com/api.php"
+          q(){ echo; echo "################ $1"; curl -sL -A "$UA" "$A?$1&format=json&formatversion=2" | python3 -c "import sys,json;d=json.load(sys.stdin);print(json.dumps(d,ensure_ascii=False)[:${2:-3000}])"; }
+          q "action=parse&page=Rods&prop=links" 3000
+          q "action=parse&page=Spinning_rods&prop=wikitext" 4000
+          q "action=parse&page=Reels&prop=links" 2500
+          q "action=parse&page=Lines&prop=links" 1500
+          q "action=query&list=allpages&aplimit=500&apfilterredir=nonredirects" 9000
+          q "action=query&list=search&srsearch=max%20drag&srlimit=20" 3000
