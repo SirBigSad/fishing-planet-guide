@@ -1,11 +1,10 @@
 name: Probe data source
 on:
   push:
-    paths: ['.github/workflows/probe.yml']
+    paths: ['.github/workflows/probe.yml', 'scripts/update_missions.py']
 jobs:
   probe:
     runs-on: ubuntu-latest
     steps:
-      - run: |
-          curl -sL -A "FP-Guide" "https://wiki.fishingplanet.com/api.php?action=parse&page=Tutorial&prop=text&format=json&formatversion=2" | python3 -c "
-          import sys,json,re;h=json.load(sys.stdin)['parse']['text'];i=h.find('Lone Star Trip');print('RAW:',re.sub(r'\s+',' ',h[max(0,i-1500):i+3000]))"
+      - uses: actions/checkout@v4
+      - run: python3 scripts/update_missions.py

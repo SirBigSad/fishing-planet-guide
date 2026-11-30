@@ -67,38 +67,47 @@ def split_steps(txt):
     steps = re.split(r"\s*(?:^|(?<=[^\d]))\d{1,2}\s*\.\s*(?=\S)", txt)
     return [s.strip() for s in steps if s.strip()]
 
+def parse_rewards_html(cell):
+    r = {"xp": None, "credits": None, "baitcoins": None, "items": []}
+    for seg in re.split(r",(?![^<]*>)", cell):
+        txt = clean(seg)
+        if not txt: continue
+        src = " ".join(re.findall(r'src="([^"]+)"', seg)).lower()
+        n = re.match(r"^([\d\s.]+)", txt)
+        num = int(re.sub(r"\D", "", n.group(1))) if n and re.sub(r"\D", "", n.group(1)) else None
+        if num is not None and re.search(r"\bXP\b", txt, re.I): r["xp"] = num
+        elif num is not None and "baitcoin" in src: r["baitcoins"] = num
+        elif num is not None and "credit" in src: r["credits"] = num
+        elif num is not None and re.fullmatch(r"[\d\s.]+", txt): r["credits"] = r["credits"] or num
+        else: r["items"].append(txt)
+    return r
+
 def parse_page(title):
     d = api(action="parse", page=title, prop="text", redirects=1)
     p = d.get("parse")
     if not p: return []
     h = p["text"]
     missions, group = [], title
-    tokens = re.finditer(r"<h([234])[^>]*>(.*?)</h\1>|<table.*?</table>", h, flags=re.S)
-    for tk in tokens:
+    for tk in re.finditer(r'<h([234])[^>]*>(.*?)</h\1>|<table class="infobox infobox-mission".*?</table>', h, flags=re.S):
         if tk.group(1):
-            g = clean(tk.group(2)).replace("[edit]", "").strip()
+            g = re.sub(r"\[edit\]", "", clean(tk.group(2))).strip()
             if g and g.lower() not in ("missions", "contents"): group = g
             continue
         t = tk.group(0)
-        cells = re.findall(r"<t[hd][^>]*>(.*?)</t[hd]>", t, flags=re.S)
-        texts = [clean(c) for c in cells]
-        # a page may hold several missions in one table: walk cells and cut at each "…Level N" title
-        cur = None
-        for raw, txt in zip(cells, texts):
-            m = re.match(r"^(.{2,120}?)\s*Level\s*(\d{1,3})$", txt)
-            if m:
-                if cur: missions.append(cur)
-                cur = {"t": m.group(1).strip(), "lv": int(m.group(2)), "d": "", "s": [], "r": None, "g": group, "p": title}
-                continue
-            if not cur or not txt: continue
-            st = split_steps(txt)
-            if st and not cur["s"]:
-                cur["s"] = st; continue
-            if cur["s"] and cur["r"] is None:
-                cur["r"] = parse_rewards(raw); continue
-            if not cur["d"] and len(txt) > 30:
-                cur["d"] = txt
-        if cur: missions.append(cur)
+        nm = re.search(r'<p class="name">(.*?)</p>', t, flags=re.S)
+        if not nm: continue
+        lv = re.search(r'Level\s*(\d+)', nm.group(1))
+        name = clean(re.sub(r'<span class="float-right">.*?</span>', "", nm.group(1), flags=re.S))
+        desc = re.search(r'<p class="description">(.*?)</p>', t, flags=re.S)
+        cond = re.search(r'<td class="conditions">(.*?)</td>', t, flags=re.S)
+        rew = re.search(r'<td class="reward">(.*?)</td>', t, flags=re.S)
+        steps = []
+        if cond:
+            for line in re.split(r"<br\s*/?>", cond.group(1)):
+                x = re.sub(r"^\s*\d{1,2}\s*\.\s*", "", clean(line))
+                if x: steps.append(x)
+        missions.append({"t": name, "lv": int(lv.group(1)) if lv else None, "d": clean(desc.group(1)) if desc else "",
+                         "s": steps, "r": parse_rewards_html(rew.group(1)) if rew else None, "g": group, "p": title})
     return missions
 
 def main():
