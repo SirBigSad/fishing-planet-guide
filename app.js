@@ -93,7 +93,7 @@ document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>setTab(b.data
 document.querySelectorAll(".seg button").forEach(b=>b.onclick=()=>setPlat(b.dataset.plat));
 
 function render(){
-  ({fish:renderFish, places:renderPlaces, items:()=>state.itemView==="guide"?renderItemGuide():renderCatalog(), setups:renderSetups, platform:renderPlatform, guide:()=>state.guideView==="tips"?renderGuide():renderRoadmap()}[state.tab]||renderFish)();
+  ({fish:renderFish, places:renderPlaces, items:()=>state.itemView==="guide"?renderItemGuide():renderCatalog(), setups:renderSetups, platform:renderPlatform, guide:()=>state.guideView==="tips"?renderGuide():state.guideView==="missions"?renderMissions():renderRoadmap()}[state.tab]||renderFish)();
 }
 
 /* ---------- level bar ---------- */
@@ -701,6 +701,195 @@ function renderPlatform(){
   wireCards(view, renderPlatform);
 }
 
+
+/* ---------- MISSIONS (official wiki, refreshed daily) ---------- */
+let MIS=null;
+const MIS_CATS = [
+  ["Tutorial","🎓","Story/tutorial missions. Do these first: they teach the mechanics and pay credits, baitcoins and gear."],
+  ["Exploring","🧭","Explore each waterway: reach spots, catch local species. Do them as soon as you unlock each waterway."],
+  ["Mastering","🎯","Technique challenges (retrieves, rigs, trophies). Do them alongside Exploring on each waterway."],
+  ["Adventure","🗺️","Multi-step adventures with bigger rewards."],
+  ["Collecting","🧺","Collect fish sets and items (underwater finds, plants, curiosities)."],
+  ["Fish Monsters Mission","👹","Monster hunts. Usually craft a special bait or lure first, then catch the monster."],
+  ["Halloween","🎃","Seasonal event: only available while the Halloween event is running."],
+  ["Christmas","🎄","Seasonal event: only available during the Christmas/winter event."],
+  ["4th of July","🎆","Seasonal event: only available during the Independence Day event."],
+  ["St. Patrick’s Day","☘️","Seasonal event: only available during the St. Patrick's Day event."],
+  ["Thanksgiving","🦃","Seasonal event: only available during the Thanksgiving event."],
+];
+const EVENT_CATS = new Set(["Halloween","Christmas","4th of July","St. Patrick’s Day","Thanksgiving"]);
+const catInfo = c => MIS_CATS.find(x=>x[0]===c) || [c,"📜",""];
+const catLabel = c => c==="Fish Monsters Mission"?"Monsters":c;
+const norm = s => String(s||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/å/g,"a");
+const W_ALIASES = WATERWAYS.map(w=>{
+  const base=norm(w.name), extra={"lesni-vila":["lesni vila"],"saint-croix":["st. croix","saint croix"],"selegne":["selenge"],"skarland":["skarland","norway","fjord"],"noomaa":["maldives","noomaa"],"kaiji":["kaiji","japan"],"amazonian-maze":["amazonian maze","amazon maze"],"maku-maku":["maku-maku","maku maku"],"weeping-willow":["weeping willow"],"blue-crab":["blue crab"],"ghent":["ghent","terneuzen"],"white-moose":["white moose"],"san-joaquin":["san joaquin"],"lone-star":["lone star"]}[w.id]||[];
+  return {w, keys:[base, base.split(" ")[0], ...extra].filter(k=>k.length>3)};
+});
+const FISH_SORTED = FISH.slice().sort((a,b)=>b.name.length-a.name.length);
+function prepMissions(d){
+  if(!d||!d.missions) return null;
+  d.missions.forEach(m=>{
+    m.id = slug(`${m.p}-${m.t}-${m.lv}`);
+    const txt = norm([m.t,m.d,(m.s||[]).join(" ")].join(" "));
+    const found = W_ALIASES.filter(a=>a.keys.some(k=>txt.includes(k))).map(a=>a.w);
+    m.waters = [...new Map(found.map(w=>[w.id,w])).values()];
+    let rest=txt; m.fish=[];
+    FISH_SORTED.forEach(f=>{ const n=norm(f.name); if(rest.includes(n)){ m.fish.push(f); rest=rest.split(n).join(" "); } });
+    m.ev = EVENT_CATS.has(m.p);
+    m.pc = (m.lv||0)>100 || (m.waters.length>0 && m.waters.every(w=>w.plat==="pc"));
+    m.hay = txt;
+    const wl = m.waters.length? Math.max(...m.waters.map(w=>w.lvl)) : 0;
+    m.need = Math.max(m.lv||0, wl);
+  });
+  return d;
+}
+function loadMissions(){
+  let local=null; try{ local=JSON.parse(localStorage.getItem("fpg_missions")||"null"); }catch(e){}
+  const b=window.MISSIONS_DATA||null;
+  MIS=prepMissions((local&&(!b||String(local.updated)>String(b.updated)))?local:b);
+  if(!window.fetch) return;
+  if(Date.now()-store.get("misChecked",0) < 6*3600e3 && MIS) return;
+  fetch("https://raw.githubusercontent.com/SirBigSad/fishing-planet-guide/main/missions.json?t="+Date.now()).then(r=>r.ok?r.json():null).then(d=>{
+    store.set("misChecked",Date.now());
+    if(!d||!d.missions||(MIS&&String(d.updated)<=String(MIS.updated))) return;
+    try{ localStorage.setItem("fpg_missions",JSON.stringify(d)); }catch(e){}
+    MIS=prepMissions(d);
+    if(sheetEl.hidden && state.tab==="guide" && state.guideView==="missions") render();
+  }).catch(()=>{});
+}
+const misDone = new Set(store.get("misDone",[]));
+const stepDone = store.get("stepDone",{});
+function toggleMis(id){ misDone.has(id)?misDone.delete(id):misDone.add(id); store.set("misDone",[...misDone]); }
+function rewardTxt(r){
+  if(!r) return "";
+  const p=[]; if(r.xp) p.push(`⭐ ${r.xp.toLocaleString()} XP`); if(r.credits) p.push(`💵 ${r.credits.toLocaleString()} cr`); if(r.baitcoins) p.push(`🪙 ${r.baitcoins} BC`);
+  const items=[]; (r.items||[]).forEach(i=>{ if(items.length && /^#|^\d+\/0$|^\(/.test(i)) items[items.length-1]+=", "+i; else items.push(i); });
+  items.forEach(i=>p.push(`🎁 ${i}`)); return p.join(" · ");
+}
+function misStatus(m){
+  if(misDone.has(m.id)) return ["done","✓ Done"];
+  if(m.ev) return ["ev","🗓️ Event only"];
+  if(state.level!=null && m.need>state.level) return ["lock",`🔒 Lv ${m.need}`];
+  return ["ok", state.level!=null?"▶ Available":`Lv ${m.need||m.lv||1}+`];
+}
+function renderMissions(){
+  view.innerHTML = `<h2>Guide</h2>${guideTabs()}`;
+  if(!MIS){ view.innerHTML += `<div class="box">Missions haven't downloaded yet. Connect to the internet and reopen this tab.</div>`; wireGuideTabs(); return; }
+  const all = MIS.missions.filter(m=>showItem(m.pc));
+  const cats = MIS_CATS.map(c=>c[0]).filter(c=>all.some(m=>m.p===c));
+  const nDone = all.filter(m=>misDone.has(m.id)).length;
+  view.innerHTML += `
+    ${levelBar()}
+    <div class="box"><b>📜 ${all.length} missions</b> from the official Fishing Planet wiki, refreshed daily. You've done <b>${nDone}</b>.
+      <div class="minibar big" style="margin-top:6px"><i style="width:${all.length?nDone/all.length*100:0}%"></i></div>
+      <span class="lead">Do them in level order as you unlock each waterway. Every mission has step-by-step instructions plus links to the fish, setups and waterway you need. Missions in the game that aren't on the wiki yet won't appear here.</span></div>
+    <input class="search" id="mq" type="search" placeholder="Search missions, fish, waterways…" value="${esc(state.mq||"")}" autocomplete="off">
+    <div class="chips"><button class="chip ${!state.mcat?"on":""}" data-mcat="">All</button>${cats.map(c=>`<button class="chip ${state.mcat===c?"on":""}" data-mcat="${esc(c)}">${catInfo(c)[1]} ${esc(catLabel(c))}</button>`).join("")}</div>
+    <div class="chips">${[["all","All"],["now","▶ Do now"],["todo","Not done"],["done","✓ Done"]].map(([k,l])=>`<button class="chip ${(state.mview||"all")===k?"on":""}" data-mview="${k}">${l}</button>`).join("")}
+      <button class="chip ${state.mev?"on":""}" id="mev">${state.mev?"Hide":"Show"} events</button></div>
+    ${state.mcat?`<p class="lead">${esc(catInfo(state.mcat)[2])}</p>`:""}
+    <div class="count" id="mcount"></div>
+    <div id="mlist"></div>
+    <p class="foot">Missions updated ${esc(MIS.updated)} · source: wiki.fishingplanet.com</p>`;
+  wireGuideTabs(); wireLevel(renderMissions);
+  $("#mq").oninput=e=>{state.mq=e.target.value; drawMissions();};
+  view.querySelectorAll("[data-mcat]").forEach(b=>b.onclick=()=>{state.mcat=b.dataset.mcat; if(EVENT_CATS.has(state.mcat)) state.mev=true; renderMissions();});
+  view.querySelectorAll("[data-mview]").forEach(b=>b.onclick=()=>{state.mview=b.dataset.mview; renderMissions();});
+  $("#mev").onclick=()=>{state.mev=!state.mev; renderMissions();};
+  drawMissions();
+}
+function missionFilter(){
+  const words=norm(state.mq||"").split(/\s+/).filter(Boolean);
+  const v=state.mview||"all";
+  return MIS.missions.filter(m=>{
+    if(!showItem(m.pc)) return false;
+    if(state.mcat && m.p!==state.mcat) return false;
+    if(!state.mcat && m.ev && !state.mev) return false;
+    if(v==="done" && !misDone.has(m.id)) return false;
+    if(v==="todo" && misDone.has(m.id)) return false;
+    if(v==="now" && (misDone.has(m.id) || m.ev || (state.level!=null && m.need>state.level))) return false;
+    return words.every(w=>m.hay.includes(w));
+  }).sort((a,b)=>(a.need||0)-(b.need||0) || MIS_CATS.findIndex(c=>c[0]===a.p)-MIS_CATS.findIndex(c=>c[0]===b.p));
+}
+function missionCard(m){
+  const [cls,lbl]=misStatus(m);
+  return `<div class="card mcard ${cls} ${m.pc?"pcedge":""}" role="button" tabindex="0" data-mis="${m.id}">
+    <div class="ic">${catInfo(m.p)[1]}</div>
+    <div class="main"><div class="ttl">${esc(m.t)} ${platBadge(m.pc)}</div>
+      <div class="sub">${esc(catLabel(m.p))} · Lv ${m.lv||"—"}${m.waters.length?` · ${esc(m.waters.map(w=>w.name).join(", "))}`:""}</div>
+      <div class="sub">${esc(rewardTxt(m.r))}</div></div>
+    <span class="mst ${cls}">${lbl}</span></div>`;
+}
+function drawMissions(){
+  const list=missionFilter();
+  $("#mcount").textContent=`${list.length} missions`;
+  // group into level bands for readability
+  let html="", band=null;
+  list.slice(0,400).forEach(m=>{
+    const b = m.ev? "Seasonal events" : `Level ${Math.floor((m.need||1)/10)*10||1}–${Math.floor((m.need||1)/10)*10+9}`;
+    if(b!==band){ html+=`<h3 class="band">${b}</h3>`; band=b; }
+    html+=missionCard(m);
+  });
+  $("#mlist").innerHTML = html || `<div class="empty">No missions match.</div>`;
+  $("#mlist").querySelectorAll("[data-mis]").forEach(b=>b.onclick=()=>openMission(b.dataset.mis));
+}
+function missionTips(m){
+  const t=m.hay, tips=[];
+  const add=s=>{ if(!tips.includes(s)) tips.push(s); };
+  if(/underwater item|backlash|tree bark|chest|shard|piece|collect|find .*(statue|canoe)/.test(t)) add("Underwater items are 'caught' like fish: use a float or bottom rig with any bait on the spot the description mentions, and keep casting until they come up. They go in your backpack, not the keepnet.");
+  if(/monster/.test(t)) add("Monster missions come in two parts: first make the special bait or lure (the previous mission in the chain), then equip it and fish where and when the description says. Use your strongest balanced gear and keep tension out of the red.");
+  if(/stop&go|stop & go|straight retrieve|twitch|lift ?& ?drop|retrieve/.test(t)) add("Retrieve tasks only count when the game recognises the retrieve. Follow the on-screen hint exactly, and catch the fish *during* that retrieve.");
+  if(/trophy|unique/.test(t)) add("Trophy/Unique tasks: fish during the best bite window (check the Fish Activity chart), use bigger baits and lures, and use strong enough gear that big fish don't snap your line.");
+  if(/night|midnight|dusk|dawn/.test(t)) add("Night-time tasks need an Advanced license, because Basic licenses don't allow night fishing. Skip time for free between 9 pm and 5 am.");
+  if(/boat|kayak|trolling|yacht/.test(t)) add("Boat tasks need a license that allows boats (Basic never does; some regions' Advanced don't either). Rent a boat at the waterway.");
+  if(/rod stand|bell|bite alarm/.test(t)) add("Rod stand tasks: cast first, then place the rod on the stand. The catch must happen while it's on the stand.");
+  if(/feeder|groundbait/.test(t)) add("Fill the feeder with the named groundbait and cast to the same spot repeatedly to build a feeding area.");
+  if(/buoy|marker/.test(t)) add("Marker buoys are placed from the Tablet map right after a catch.");
+  if(/keep|keepnet|weigh|lb \(|kg\)/.test(t)) add("'Catch and keep' or weight targets only count fish in your keepnet, so don't release them, and make sure the keepnet has room.");
+  if(/equip|get the|buy|have /.test(t)) add("Equipment steps need the exact item named. Search the Items tab for it (level and price included). Buying from the Global Map shop is cheaper than local shops.");
+  if(/license/.test(t)) add("Buy the license on the Global Map before travelling. Licenses tick down in real days.");
+  if(m.ev) add("This is a seasonal event mission. It's only active while that event is running in the game.");
+  return tips;
+}
+function openMission(id){
+  const m=MIS.missions.find(x=>x.id===id); if(!m) return;
+  const done=misDone.has(m.id); const sd=stepDone[m.id]||[];
+  const [cls,lbl]=misStatus(m);
+  const chain = MIS.missions.filter(x=>x.p===m.p && x.id!==m.id && x.waters.some(w=>m.waters.includes(w)) ).slice(0,6);
+  sheet(`
+    <div class="hero"><div class="big">${catInfo(m.p)[1]}</div><div><h2>${esc(m.t)}</h2><div class="sci">${esc(catLabel(m.p))} mission · Level ${m.lv||"—"}</div></div></div>
+    ${availRow(m.pc,false)}
+    <div class="row"><span class="mst ${cls}">${lbl}</span>${m.need>(m.lv||0)?`<span class="badge">Waterway unlocks at Lv ${m.need}</span>`:""}</div>
+    <div class="actions"><button class="btn ${done?"done":"primary"}" id="mtog">${done?"✓ Completed":"Mark as completed"}</button></div>
+    ${m.d?`<div class="box"><p>${esc(m.d)}</p></div>`:""}
+    <h3>🏆 Rewards</h3><div class="box">${esc(rewardTxt(m.r)||"Not listed")}</div>
+    <h3>✅ Steps</h3>
+    <div class="steps">${(m.s||[]).map((s,i)=>`<label class="step"><input type="checkbox" data-step="${i}" ${sd.includes(i)?"checked":""}><span>${i+1}. ${esc(s)}</span></label>`).join("")||"<p class='lead'>No steps listed.</p>"}</div>
+    <h3>🧭 How to complete it</h3>
+    ${m.waters.length?`<p class="lead">Where:</p><div class="pills">${m.waters.filter(waterVisible).map(w=>`<button class="pill" data-goto="${w.id}">${waterIcon(w)} ${esc(w.name)} · Lv ${w.lvl} · ${esc(w.lic)} license</button>`).join("")}</div>`:""}
+    ${m.fish.length?`<p class="lead" style="margin-top:8px">Fish involved (tap for the exact setup):</p><div class="pills">${m.fish.filter(fishVisible).map(f=>`<button class="pill" data-fishgo="${f.id}">${SETUPS[f.setup].icon} ${esc(f.name)}</button>`).join("")}</div>`:""}
+    <ul class="tips">${missionTips(m).map(x=>`<li>${esc(x)}</li>`).join("")}</ul>
+    ${m.fish.length?m.fish.filter(fishVisible).slice(0,2).map(f=>`<details class="acc"><summary>${SETUPS[f.setup].icon} Setup for ${esc(f.name)}</summary><div class="in">${setupSpec(SETUPS[f.setup])}</div></details>`).join(""):""}
+    ${chain.length?`<h3>Related ${esc(catLabel(m.p))} missions here</h3><div class="list">${chain.map(missionCard).join("")}</div>`:""}
+    <div class="actions"><a class="btn" href="https://wiki.fishingplanet.com/wiki/${encodeURIComponent(m.p.replace(/ /g,"_"))}" target="_blank" rel="noopener">Official wiki ↗</a></div>
+  `);
+  const body=$("#sheet-body");
+  $("#mtog").onclick=()=>{toggleMis(m.id); openMission(m.id);};
+  body.querySelectorAll("[data-step]").forEach(c=>c.onchange=()=>{ const i=+c.dataset.step; const arr=new Set(stepDone[m.id]||[]); c.checked?arr.add(i):arr.delete(i); stepDone[m.id]=[...arr]; store.set("stepDone",stepDone); if(arr.size===(m.s||[]).length && !misDone.has(m.id)){ toggleMis(m.id); openMission(m.id);} });
+  body.querySelectorAll("[data-goto]").forEach(b=>b.onclick=()=>openPlace(b.dataset.goto));
+  body.querySelectorAll("[data-fishgo]").forEach(b=>b.onclick=()=>openFish(b.dataset.fishgo));
+  body.querySelectorAll("[data-mis]").forEach(b=>b.onclick=()=>openMission(b.dataset.mis));
+}
+function stageMissions(p){
+  if(!MIS) return "";
+  const ms=MIS.missions.filter(m=>showItem(m.pc)&&!m.ev&&m.need>=p.from&&m.need<p.to+(p.to>=100?1:0));
+  if(!ms.length) return "";
+  const done=ms.filter(m=>misDone.has(m.id)).length;
+  return `<h4>📜 Missions in this stage (${done}/${ms.length} done)</h4>
+    <div class="pills">${ms.slice(0,8).map(m=>`<button class="pill" data-misgo="${m.id}">${misDone.has(m.id)?"✓ ":""}${catInfo(m.p)[1]} ${esc(m.t)} · Lv ${m.need}</button>`).join("")}</div>
+    ${ms.length>8?`<div class="actions"><button class="btn" data-misall="${p.from}">See all ${ms.length} →</button></div>`:""}`;
+}
+
 /* ---------- LEVEL ROADMAP (free-to-play) ---------- */
 function stagePicks(lv){
   if(!CAT) return "";
@@ -749,6 +938,7 @@ function renderRoadmap(){
           <div class="pills">${p.fish.map(F).filter(f=>f&&fishVisible(f)).map(f=>`<button class="pill" data-fishgo="${f.id}">${state.caught.has(f.id)?"✓ ":""}${esc(f.name)}</button>`).join("")}</div>
           <h4>Setups to bring</h4>
           <div class="pills">${p.setups.map(k=>`<button class="pill" data-setupgo="${k}">${SETUPS[k].icon} ${esc(SETUPS[k].t.replace(" — Norway",""))}</button>`).join("")}</div>
+          ${stageMissions(p)}
           <h4>🛒 What to buy</h4><ul>${p.buy.map(b=>`<li>${esc(b)}</li>`).join("")}</ul>
           ${stagePicks(p.from===1?5:p.from)}
           <h4>🚫 Don't waste credits on</h4><ul>${p.avoid.map(b=>`<li>${esc(b)}</li>`).join("")}</ul>
@@ -762,8 +952,10 @@ function renderRoadmap(){
   view.querySelectorAll("[data-fishgo]").forEach(b=>b.onclick=()=>openFish(b.dataset.fishgo));
   view.querySelectorAll("[data-setupgo]").forEach(b=>b.onclick=()=>openSetup(b.dataset.setupgo));
   view.querySelectorAll("[data-itemgo]").forEach(b=>b.onclick=()=>openItem(b.dataset.itemgo));
+  view.querySelectorAll("[data-misgo]").forEach(b=>b.onclick=()=>openMission(b.dataset.misgo));
+  view.querySelectorAll("[data-misall]").forEach(b=>b.onclick=()=>{ state.guideView="missions"; store.set("guideView","missions"); state.mcat=""; state.mq=""; state.mview="all"; render(); window.scrollTo(0,0); });
 }
-function guideTabs(){ return `<div class="seg2"><button class="${state.guideView!=="tips"?"on":""}" data-gv="road">🗺️ Level 1 → Max</button><button class="${state.guideView==="tips"?"on":""}" data-gv="tips">📘 How the game works</button></div>`; }
+function guideTabs(){ const g=state.guideView||"road"; return `<div class="seg2 seg3"><button class="${g==="road"?"on":""}" data-gv="road">🗺️ Level 1→Max</button><button class="${g==="missions"?"on":""}" data-gv="missions">📜 Missions</button><button class="${g==="tips"?"on":""}" data-gv="tips">📘 Game tips</button></div>`; }
 function wireGuideTabs(){ view.querySelectorAll("[data-gv]").forEach(b=>b.onclick=()=>{state.guideView=b.dataset.gv; store.set("guideView",state.guideView); render();}); }
 
 /* ---------- GUIDE ---------- */
@@ -808,6 +1000,7 @@ function checkUpdate(){
 window.addEventListener("resize",()=>{ const h=$(".top"); if(h) $("#modebar").style.top=h.offsetHeight+"px"; });
 /* ---------- boot ---------- */
 loadCatalog();
+loadMissions();
 setPlat(state.plat);
 setTab(state.tab);
 checkUpdate();

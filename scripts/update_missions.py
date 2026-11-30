@@ -79,6 +79,7 @@ def parse_rewards_html(cell):
         elif num is not None and "baitcoin" in src: r["baitcoins"] = num
         elif num is not None and "credit" in src: r["credits"] = num
         elif num is not None and re.fullmatch(r"[\d\s.]+", txt): r["credits"] = r["credits"] or num
+        elif r["items"] and re.match(r"^(#|\(|\d+/0$)", txt): r["items"][-1] += ", " + txt
         else: r["items"].append(txt)
     return r
 

@@ -32,6 +32,13 @@ When Norway reaches Switch, change `plat:"pc"` to `plat:"all"` on Skårland Fjor
 ---
 Unofficial fan project. Not affiliated with Fishing Planet LLC. Data sources: fishingplanetdb.wiki, official Fishing Planet news (Steam / fishingplanet.com), the Nintendo eShop listing. Data current to Nov 30, 2026.
 
+### v6 changes
+- **Missions** (Guide → 📜 Missions): every mission on the official wiki (~424): Tutorial, Exploring, Mastering, Adventure, Collecting, Fish Monsters and all 5 holiday events
+- Each mission shows when to do it (level and waterway unlock), rewards, step-by-step tasks with checkboxes, a "How to complete it" guide (waterway, license, the fish involved with full setups, technique tips), and related missions
+- Filters: category, ▶ Do now (available at your level), not done/done, events, search. Progress is saved
+- Each roadmap stage lists its missions
+- Refreshed daily (`scripts/update_missions.py`)
+
 ### v5 changes
 - **Level 1 → Max roadmap** (Guide tab): 10 stages (Switch stops at Lv 100, PC adds Norway up to Lv 110), free-to-play only. Each stage has where to fish, goals, target fish, setups, what to buy and what to skip, plus live "strongest gear unlocked at this level" picks from the item catalog. It opens your current stage automatically
 - 13 free-to-play golden rules
