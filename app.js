@@ -194,7 +194,7 @@ function toggleSet(key,id){
 }
 
 function availRow(isPc, verify){
-  const sw = isPc? `<span class="av no">🎮 Switch ✕ not yet</span>` : verify? `<span class="av maybe">🎮 Switch ? needs rework update</span>` : `<span class="av yes">🎮 Switch ✓</span>`;
+  const sw = isPc? `<span class="av no">🎮 Switch ✕ not yet</span>` : verify? `<span class="av maybe">🎮 Switch ~ differs / needs rework update</span>` : `<span class="av yes">🎮 Switch ✓</span>`;
   return `<div class="avrow"><span class="av yes">🖥️ PC ✓</span>${sw}</div>`;
 }
 function setupSpec(s){
@@ -725,6 +725,8 @@ const W_ALIASES = WATERWAYS.map(w=>{
   const base=norm(w.name), extra={"lesni-vila":["lesni vila"],"saint-croix":["st. croix","saint croix"],"selegne":["selenge"],"skarland":["skarland","norway","fjord"],"noomaa":["maldives","noomaa"],"kaiji":["kaiji","japan"],"amazonian-maze":["amazonian maze","amazon maze"],"maku-maku":["maku-maku","maku maku"],"weeping-willow":["weeping willow"],"blue-crab":["blue crab"],"ghent":["ghent","terneuzen"],"white-moose":["white moose"],"san-joaquin":["san joaquin"],"lone-star":["lone star"]}[w.id]||[];
   return {w, keys:[base, base.split(" ")[0], ...extra].filter(k=>k.length>3)};
 });
+const REWORK_W = new Set(["lone-star","lesni-vila","ghent"]);
+const REWORK_RE = /guadalupe|threadfin|trophy room|angler.s house/;
 const FISH_SORTED = FISH.slice().sort((a,b)=>b.name.length-a.name.length);
 function prepMissions(d){
   if(!d||!d.missions) return null;
@@ -736,7 +738,12 @@ function prepMissions(d){
     let rest=txt; m.fish=[];
     FISH_SORTED.forEach(f=>{ const n=norm(f.name); if(rest.includes(n)){ m.fish.push(f); rest=rest.split(n).join(" "); } });
     m.ev = EVENT_CATS.has(m.p);
-    m.pc = (m.lv||0)>100 || (m.waters.length>0 && m.waters.every(w=>w.plat==="pc"));
+    // PC-only: Norway content, or missions added by the PC "Back to Basics" rework (newer than the Switch build)
+    m.norway = (m.lv||0)>100 || (m.waters.length>0 && m.waters.every(w=>w.plat==="pc"));
+    m.rework = !!m.new && (m.p==="Adventure" || (m.waters.length>0 && m.waters.every(w=>REWORK_W.has(w.id))));
+    m.pc = m.norway || m.rework;
+    m.pcWhy = m.norway? "Norway (Skårland Fjord) content, not on Switch yet" : m.rework? "Added by the PC 'Back to Basics' rework, not on Switch yet" : "";
+    m.differs = !m.pc && REWORK_RE.test(txt);
     m.hay = txt;
     const wl = m.waters.length? Math.max(...m.waters.map(w=>w.lvl)) : 0;
     m.need = Math.max(m.lv||0, wl);
@@ -778,11 +785,14 @@ function renderMissions(){
   const all = MIS.missions.filter(m=>showItem(m.pc));
   const cats = MIS_CATS.map(c=>c[0]).filter(c=>all.some(m=>m.p===c));
   const nDone = all.filter(m=>misDone.has(m.id)).length;
+  const hiddenPc = MIS.missions.filter(m=>m.pc).length;
+  const hiddenNote = isSwitch()? `<div class="box sw">🎮 <b>${hiddenPc} PC-only missions hidden</b>: ${MIS.missions.filter(m=>m.norway).length} Norway missions and ${MIS.missions.filter(m=>m.rework).length} added by the PC "Back to Basics" rework (Lone Star, Lesní Víla, Ghent). Missions marked <span class="badge b-warn">🎮 Differs on Switch</span> exist on Switch in an older form, so skip any steps about Guadalupe Bass, Threadfin Shad or the Trophy Room.</div>` : "";
   view.innerHTML += `
     ${levelBar()}
     <div class="box"><b>📜 ${all.length} missions</b> from the official Fishing Planet wiki, refreshed daily. You've done <b>${nDone}</b>.
       <div class="minibar big" style="margin-top:6px"><i style="width:${all.length?nDone/all.length*100:0}%"></i></div>
       <span class="lead">Do them in level order as you unlock each waterway. Every mission has step-by-step instructions plus links to the fish, setups and waterway you need. Missions in the game that aren't on the wiki yet won't appear here.</span></div>
+    ${hiddenNote}
     <input class="search" id="mq" type="search" placeholder="Search missions, fish, waterways…" value="${esc(state.mq||"")}" autocomplete="off">
     <div class="chips"><button class="chip ${!state.mcat?"on":""}" data-mcat="">All</button>${cats.map(c=>`<button class="chip ${state.mcat===c?"on":""}" data-mcat="${esc(c)}">${catInfo(c)[1]} ${esc(catLabel(c))}</button>`).join("")}</div>
     <div class="chips">${[["all","All"],["now","▶ Do now"],["todo","Not done"],["done","✓ Done"]].map(([k,l])=>`<button class="chip ${(state.mview||"all")===k?"on":""}" data-mview="${k}">${l}</button>`).join("")}
@@ -815,7 +825,7 @@ function missionCard(m){
   const [cls,lbl]=misStatus(m);
   return `<div class="card mcard ${cls} ${m.pc?"pcedge":""}" role="button" tabindex="0" data-mis="${m.id}">
     <div class="ic">${catInfo(m.p)[1]}</div>
-    <div class="main"><div class="ttl">${esc(m.t)} ${platBadge(m.pc)}</div>
+    <div class="main"><div class="ttl">${esc(m.t)} ${platBadge(m.pc)}${m.differs&&state.plat!=="pc"?`<span class="badge b-warn">🎮 Differs on Switch</span>`:""}</div>
       <div class="sub">${esc(catLabel(m.p))} · Lv ${m.lv||"—"}${m.waters.length?` · ${esc(m.waters.map(w=>w.name).join(", "))}`:""}</div>
       <div class="sub">${esc(rewardTxt(m.r))}</div></div>
     <span class="mst ${cls}">${lbl}</span></div>`;
@@ -858,13 +868,15 @@ function openMission(id){
   const chain = MIS.missions.filter(x=>x.p===m.p && x.id!==m.id && x.waters.some(w=>m.waters.includes(w)) ).slice(0,6);
   sheet(`
     <div class="hero"><div class="big">${catInfo(m.p)[1]}</div><div><h2>${esc(m.t)}</h2><div class="sci">${esc(catLabel(m.p))} mission · Level ${m.lv||"—"}</div></div></div>
-    ${availRow(m.pc,false)}
+    ${availRow(m.pc,m.differs)}
+    ${m.pc?`<div class="box pc">🖥️ <b>PC only:</b> ${esc(m.pcWhy)}.</div>`:""}
+    ${m.differs?`<div class="box warn">🎮 <b>Differs on Switch:</b> the PC "Back to Basics" rework changed this mission. Switch has the older version, so steps marked 🖥️ below may not apply there.</div>`:""}
     <div class="row"><span class="mst ${cls}">${lbl}</span>${m.need>(m.lv||0)?`<span class="badge">Waterway unlocks at Lv ${m.need}</span>`:""}</div>
     <div class="actions"><button class="btn ${done?"done":"primary"}" id="mtog">${done?"✓ Completed":"Mark as completed"}</button></div>
     ${m.d?`<div class="box"><p>${esc(m.d)}</p></div>`:""}
     <h3>🏆 Rewards</h3><div class="box">${esc(rewardTxt(m.r)||"Not listed")}</div>
     <h3>✅ Steps</h3>
-    <div class="steps">${(m.s||[]).map((s,i)=>`<label class="step"><input type="checkbox" data-step="${i}" ${sd.includes(i)?"checked":""}><span>${i+1}. ${esc(s)}</span></label>`).join("")||"<p class='lead'>No steps listed.</p>"}</div>
+    <div class="steps">${(m.s||[]).map((s,i)=>`<label class="step"><input type="checkbox" data-step="${i}" ${sd.includes(i)?"checked":""}><span>${i+1}. ${esc(s)}${m.differs&&REWORK_RE.test(norm(s))?' <span class="badge b-pc">🖥️ PC rework</span>':""}</span></label>`).join("")||"<p class='lead'>No steps listed.</p>"}</div>
     <h3>🧭 How to complete it</h3>
     ${m.waters.length?`<p class="lead">Where:</p><div class="pills">${m.waters.filter(waterVisible).map(w=>`<button class="pill" data-goto="${w.id}">${waterIcon(w)} ${esc(w.name)} · Lv ${w.lvl} · ${esc(w.lic)} license</button>`).join("")}</div>`:""}
     ${m.fish.length?`<p class="lead" style="margin-top:8px">Fish involved (tap for the exact setup):</p><div class="pills">${m.fish.filter(fishVisible).map(f=>`<button class="pill" data-fishgo="${f.id}">${SETUPS[f.setup].icon} ${esc(f.name)}</button>`).join("")}</div>`:""}
