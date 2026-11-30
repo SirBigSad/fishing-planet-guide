@@ -32,6 +32,12 @@ When Norway reaches Switch, change `plat:"pc"` to `plat:"all"` on Skårland Fjor
 ---
 Unofficial fan project. Not affiliated with Fishing Planet LLC. Data sources: fishingplanetdb.wiki, official Fishing Planet news (Steam / fishingplanet.com), the Nintendo eShop listing. Data current to Nov 30, 2026.
 
+### v4 changes
+- **Rods, reels, lines, leaders and groundbait added**: about 1,370 models from the official Fishing Planet wiki (wiki.fishingplanet.com), with the developer's description, technologies, full specs (length, casting weight, line weight, action, gear ratio, max drag, line capacity, test, diameter…), level, price or how to get it
+- **"Build a balanced setup"** on every rod: matching reels (enough drag) and lines (inside the rod's line-weight range) at your level; every reel shows rods that fit it
+- Daily refresh now pulls both sources (`scripts/update_gear.py`)
+- Catalog total: ~3,500 items
+
 ### v3 changes
 - **Full item catalog: all 2,143 tackle items** (lures, baits, boilies & pellets, hooks, jigheads, sinkers, keepnets, addons) with level, price, how to get, full specs, which fish each one catches, and plain-English "what it is / how to use it"
 - **Refreshes every day automatically** (`scripts/update_items.py`, run by `.github/workflows/update-data.yml`). The app downloads the new data on its own, so you don't need a new APK

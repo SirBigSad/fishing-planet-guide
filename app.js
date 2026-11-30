@@ -301,13 +301,14 @@ function openPlace(id){
 
 /* ---------- ITEM CATALOG (auto-refreshed daily) ---------- */
 let CAT=null;
-const FAM = {lure:["Lures","🎣"],bait:["Baits","🪱"],boilie:["Boilies & pellets","⚪"],"boilie-pellet":["Boilies & pellets","⚪"],hook:["Hooks","🪝"],sinker:["Sinkers","⚓"],jighead:["Jigheads","🔩"],keepnet:["Keepnets","🧺"],addon:["Addons","🔦"]};
+const FAM = {lure:["Lures","🐠"],bait:["Baits","🪱"],boilie:["Boilies & pellets","⚪"],"boilie-pellet":["Boilies & pellets","⚪"],hook:["Hooks","🪝"],sinker:["Sinkers","⚓"],jighead:["Jigheads","🔩"],keepnet:["Keepnets","🧺"],addon:["Addons","🔦"]};
 const famName = f => (FAM[f]||[f?f[0].toUpperCase()+f.slice(1):"Other"])[0];
 const famIcon = f => (FAM[f]||[0,"📦"])[1];
 const PC_BRAND = /Nordic|Baby Halibut|Njörinvik|Njorinvik|AquaVolt|Tungsten/i;
 const FISH_BY_NAME = Object.fromEntries(FISH.map(f=>[f.name.toLowerCase(),f]));
-function prepCatalog(d){
-  if(!d||!d.items) return null;
+function prepCatalog(d0,g){
+  if((!d0||!d0.items)&&(!g||!g.pages)) return null;
+  const d={updated:d0&&d0.updated, gearUpdated:g&&g.updated, fish:(d0&&d0.fish)||[], items:[...((d0&&d0.items)||[]), ...flattenGear(g)], raw:{items:d0,gear:g}};
   const names=d.fish||[];
   d.items.forEach(o=>{
     o.fishN = (o.x||[]).map(i=>names[i]).filter(Boolean);
@@ -315,7 +316,7 @@ function prepCatalog(d){
     const known = o.fishN.map(n=>FISH_BY_NAME[n.toLowerCase()]).filter(Boolean);
     o.pc = (lv||0)>100 || PC_BRAND.test(o.n||"") || (known.length>0 && known.every(f=>f.pcOnly));
     o.price = o.c!=null? o.c : (o.b!=null? o.b*1000 : 1e12);
-    o.hay = [o.n,o.s,o.lt,o.f,(o.sp&&Object.values(o.sp).join(" ")),o.g,(o.t||[]).join(" ")].join(" ").toLowerCase();
+    o.hay = [o.n,o.s,o.lt,o.f,famName(o.f),(o.sp&&Object.values(o.sp).join(" ")),o.g,(o.t||[]).join(" ")].join(" ").toLowerCase();
   });
   const rev={};
   d.items.forEach(o=>o.fishN.forEach(n=>{const k=n.toLowerCase(); (rev[k]=rev[k]||[]).push(o);}));
@@ -323,23 +324,27 @@ function prepCatalog(d){
   return d;
 }
 function loadCatalog(){
-  let local=null; try{ local=JSON.parse(localStorage.getItem("fpg_items")||"null"); }catch(e){}
-  const bundled=window.ITEMS_DATA||null;
-  const pick = (local && (!bundled || String(local.updated)>String(bundled.updated)))? local : bundled;
-  CAT=prepCatalog(pick);
+  const pick=(key,bundled)=>{ let local=null; try{ local=JSON.parse(localStorage.getItem(key)||"null"); }catch(e){} return (local && (!bundled || String(local.updated)>String(bundled.updated)))? local : bundled; };
+  CAT=prepCatalog(pick("fpg_items",window.ITEMS_DATA||null), pick("fpg_gear",window.GEAR_DATA||null));
   refreshCatalog(false);
 }
 function refreshCatalog(force){
   const last=store.get("itemsChecked",0);
   if(!force && CAT && Date.now()-last < 6*3600e3) return;
   if(!window.fetch) return;
-  fetch("https://raw.githubusercontent.com/SirBigSad/fishing-planet-guide/main/items.json?t="+Date.now()).then(r=>r.ok?r.json():null).then(d=>{
+  const RAW="https://raw.githubusercontent.com/SirBigSad/fishing-planet-guide/main/";
+  const get=f=>fetch(RAW+f+"?t="+Date.now()).then(r=>r.ok?r.json():null).catch(()=>null);
+  Promise.all([get("items.json"),get("gear.json")]).then(([d,g])=>{
+    if(!d&&!g) throw new Error("offline");
     store.set("itemsChecked",Date.now());
-    if(!d||!d.items) return;
-    if(CAT && String(d.updated)<=String(CAT.updated)){ if(force) msg("Item data is already up to date ("+CAT.updated+")."); return; }
-    try{ localStorage.setItem("fpg_items", JSON.stringify(d)); }catch(e){}
-    CAT=prepCatalog(d);
-    if(force) msg("Updated to "+d.count+" items ("+d.updated+").");
+    const cur=CAT&&CAT.raw||{};
+    const newer=(x,c)=>x&&(!c||String(x.updated)>String(c.updated));
+    const nd=newer(d,cur.items), ng=newer(g,cur.gear);
+    if(!nd&&!ng){ if(force) msg("Item data is already up to date ("+(CAT&&CAT.updated)+")."); return; }
+    if(nd) try{ localStorage.setItem("fpg_items", JSON.stringify(d)); }catch(e){}
+    if(ng) try{ localStorage.setItem("fpg_gear", JSON.stringify(g)); }catch(e){}
+    CAT=prepCatalog(nd?d:cur.items, ng?g:cur.gear);
+    if(force) msg("Updated to "+CAT.items.length.toLocaleString()+" items.");
     if(sheetEl.hidden && (state.tab==="items")) render();
   }).catch(()=>{ if(force) msg("Couldn't reach GitHub. You're offline or GitHub is down, so the app is using the saved data."); });
 }
@@ -350,7 +355,8 @@ function wireItemTabs(){ view.querySelectorAll("[data-iv]").forEach(b=>b.onclick
 
 function renderCatalog(){
   if(!CAT){ view.innerHTML=`<h2>Items</h2>${itemTabs()}<div class="box">The full item list hasn't downloaded yet. Connect to the internet and tap Refresh.</div><button class="btn primary" id="iref">Refresh now</button>`; wireItemTabs(); $("#iref").onclick=()=>refreshCatalog(true); return; }
-  const fams=[...new Set(CAT.items.map(o=>o.f))].sort((a,b)=>famName(a).localeCompare(famName(b)));
+  const ORDER=["rod","reel","line","leader","lure","bait","boilie-pellet","groundbait","hook","jighead","sinker","keepnet","addon"];
+  const fams=[...new Set(CAT.items.map(o=>o.f))].sort((a,b)=>((ORDER.indexOf(a)+99)%99)-((ORDER.indexOf(b)+99)%99));
   const lts=[...new Set(CAT.items.filter(o=>o.f==="lure"&&o.lt).map(o=>o.lt))].sort();
   const n=CAT.items.filter(o=>showItem(o.pc)).length.toLocaleString();
   view.innerHTML = `
@@ -369,7 +375,7 @@ function renderCatalog(){
     <div class="count" id="icount"></div>
     <div class="list" id="ilist"></div>
     <div class="actions"><button class="btn" id="imore" hidden>Show more</button></div>
-    <div class="box small">📡 Item data refreshes automatically every day from fishingplanetdb.wiki. Last update: <b>${esc(CAT.updated)}</b>. <button class="btn" id="iref" style="padding:4px 10px">Refresh now</button><br>Rods, reels, lines, floats and boats aren't in any public database. See <b>How items work</b> for those.</div>`;
+    <div class="box small">📡 Refreshes automatically every day. Tackle comes from fishingplanetdb.wiki (updated <b>${esc(CAT.updated||"—")}</b>), and rods, reels, lines, leaders and groundbait come from the official Fishing Planet wiki (updated <b>${esc(CAT.gearUpdated||"—")}</b>). <button class="btn" id="iref" style="padding:4px 10px">Refresh now</button><br>Floats, feeders and boats aren't listed model by model anywhere. See <b>How items work</b> for those.</div>`;
   wireItemTabs();
   const q=$("#ciq"); q.oninput=()=>{state.iq=q.value; state.ishow=60; drawCatalog();};
   view.querySelectorAll("[data-fam]").forEach(b=>b.onclick=()=>{state.ifam=b.dataset.fam; state.ilt=""; state.ishow=60; renderCatalog();});
@@ -397,7 +403,7 @@ function catalogFiltered(){
   list.sort(s==="name"?(a,b)=>a.n.localeCompare(b.n):s==="price"?(a,b)=>a.price-b.price||L(a)-L(b):(a,b)=>L(a)-L(b)||a.n.localeCompare(b.n));
   return list;
 }
-const priceTxt = o => o.c!=null? `${o.c.toLocaleString()} cr` : o.b!=null? `${o.b} BC` : (o.g? `🎁 ${o.g} only` : "🎁 Not sold");
+const priceTxt = o => o.c!=null? `${o.c.toLocaleString()} cr` : o.b!=null? `${o.b} BC${o.src==="wiki"?" (special edition)":""}` : (o.g? `🎁 ${o.g}` : (o.src==="wiki"?"Price not listed":"🎁 Not sold"));
 const lvTxt = o => o.lv==null? "Any level" : `Lv ${o.lv}`;
 function itemCard(o){
   const lock = state.level!=null && o.lv!=null && o.lv>state.level;
@@ -409,7 +415,7 @@ function itemCard(o){
   return `<div class="card ${o.pc?"pcedge":""}" role="button" tabindex="0" data-item="${esc(o.i)}">
     <div class="ic">${famIcon(o.f)}</div>
     <div class="main"><div class="ttl">${esc(o.n)} ${tags.join("")}</div>
-    <div class="sub">${esc(o.s||o.lt||famName(o.f))}</div>
+    <div class="sub">${esc(o.s||o.lt||famName(o.f))}${o.lw?` · line ${o.lw[0]}–${o.lw[1]} kg`:""}${o.drag?` · drag ${o.drag} kg`:""}${o.test&&o.f!=="rod"?` · test ${o.test} kg`:""}</div>
     <div class="sub">${lock?"🔒 ":""}${lvTxt(o)} · ${priceTxt(o)}${o.lt?` · ${esc(o.lt)}`:""}${o.bu?` · ${esc(o.bu)}`:""}</div></div>
     <span class="chev">›</span></div>`;
 }
@@ -434,6 +440,7 @@ function rodFor(w,salt){
 }
 function termItem(name){ const c=ITEM_CATS.find(c=>c.id==="terminal"); return c.items.find(i=>i.n.toLowerCase().includes(name)); }
 function itemUse(o){
+  if(o.src==="wiki") return gearUse(o);
   const n=(o.n||"").toLowerCase(), sp=o.sp||{};
   if(o.f==="lure"){
     const l=lureInfo(o.lt); const w=o.w||parseFloat(sp.Weight)||null;
@@ -471,10 +478,13 @@ function openItem(id){
     <h3>What it is</h3><div class="box"><p>${esc(u.what)}</p></div>
     <h3>How to use it</h3><div class="box"><p>${esc(u.how)}</p></div>
     ${Object.keys(sp).length?`<h3>Specifications</h3><div class="spec"><dl>${Object.entries(sp).map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl></div>`:""}
+    ${o.tech&&o.tech.length?`<details class="acc"><summary>Technologies (${o.tech.length})</summary><div class="in"><ul>${o.tech.map(t=>`<li>${esc(t)}…</li>`).join("")}</ul></div></details>`:""}
+    ${setupMatches(o)}
     ${fish.length?`<h3>Fish it catches (${fish.length})</h3><div class="pills">${fish.map(x=>x.f?`<button class="pill" data-fishgo="${x.f.id}">${esc(x.n)}${x.f.pcOnly?" · 🖥️":""}</button>`:`<span class="pill">${esc(x.n)}</span>`).join("")}</div>`:""}
-    <div class="actions"><a class="btn" href="https://fishingplanetdb.wiki${esc(o.h||"")}" target="_blank" rel="noopener">View on fishingplanetdb ↗</a></div>
+    <div class="actions">${o.src==="wiki"?`<a class="btn" href="https://wiki.fishingplanet.com/wiki/${encodeURIComponent((o.wiki||"").replace(/ /g,"_"))}" target="_blank" rel="noopener">Official wiki ↗</a>`:`<a class="btn" href="https://fishingplanetdb.wiki${esc(o.h||"")}" target="_blank" rel="noopener">View on fishingplanetdb ↗</a>`}</div>
   `);
   $("#sheet-body").querySelectorAll("[data-fishgo]").forEach(b=>b.onclick=()=>openFish(b.dataset.fishgo));
+  $("#sheet-body").querySelectorAll("[data-itemgo]").forEach(b=>b.onclick=()=>openItem(b.dataset.itemgo));
 }
 function fishTackle(f){
   if(!CAT) return "";
@@ -491,6 +501,100 @@ function fishTackle(f){
     <p class="lead">${lv!=null?`Best options at or below your level (${lv}):`:"Lowest-level options. Set your level for better picks:"}</p>
     <div class="pills">${baits.map(row).join("")}${lures.map(row).join("")}</div>
     <div class="actions"><button class="btn" id="alltackle">See all ${all.length} items →</button></div>`;
+}
+
+/* ---------- GEAR from the official wiki (rods, reels, lines, leaders, groundbait) ---------- */
+const num = v => { const m=String(v??"").replace(",",".").match(/-?\d+(\.\d+)?/); return m?parseFloat(m[0]):null; };
+const range = v => { const m=String(v??"").match(/(\d+(?:\.\d+)?)\s*-\s*(\d+(?:\.\d+)?)/); return m?[parseFloat(m[1]),parseFloat(m[2])]:null; };
+const GEAR_FAM = p => /rods$/i.test(p)?"rod":/reels$/i.test(p)?"reel":/lines$/i.test(p)?"line":/leader/i.test(p)?"leader":/groundbait/i.test(p)?"groundbait":"gear";
+Object.assign(FAM,{rod:["Rods","🎣"],reel:["Reels","⚙️"],line:["Lines","🧵"],leader:["Leaders","🔗"],groundbait:["Groundbait","🥣"],gear:["Equipment","🎒"]});
+function flattenGear(g){
+  if(!g||!g.pages) return [];
+  const out=[];
+  g.pages.forEach(pg=>{
+    const fam=GEAR_FAM(pg.page);
+    pg.series.forEach((s,si)=>{
+      (s.models||[]).forEach((m,mi)=>{
+        const lvKeys=Object.keys(m).filter(k=>/^required level/i.test(k));
+        const prKeys=Object.keys(m).filter(k=>/^price/i.test(k));
+        const lv=lvKeys.length?num(m[lvKeys[0]]):null;
+        const prRaw=prKeys.length?String(m[prKeys[0]]).trim():"";
+        const numeric=/^[\d.,\s]+$/.test(prRaw);
+        const price=numeric?num(prRaw):null;
+        const how=!numeric&&prRaw? prRaw.replace(/\s+/g," ") : null;
+        const label = m.Model || m.Name || m["Length (m)"]&&`${m["Length (m)"]} m` || m["Thickness (mm)"]&&`${m["Thickness (mm)"]} mm / ${m["Test weight (kg.)"]||""} kg` || m["Diameter (mm)"]&&`${m["Diameter (mm)"]} mm / ${m["Test (kg.)"]||""} kg` || m.Size || "";
+        const name = !label? s.name : label.includes(s.name)? label : s.name.includes(label)? s.name : `${s.name} ${label}`;
+        const sp={}; Object.entries(m).forEach(([k,v])=>{ if(!/^(price|required level)/i.test(k)||/\[/.test(k)&&!/basic|standart/i.test(k)) sp[k]=v; });
+        if(s.quiver) sp["Quiver tips (g)"]=s.quiver.join(", ");
+        const special = numeric && (/\bSE\b|special|night edition/i.test(label+" "+s.name) || (lv===1 && price!=null && price<500 && !["line","leader","groundbait"].includes(fam)));
+        out.push({i:`g-${fam}-${slug(pg.page)}-${si}-${mi}`, f:fam, n:name, s:pg.page, g:how,
+          l:lv, c: special? null : price, b: special? price : null, sp, desc:s.desc, tech:s.tech, wiki:pg.page, src:"wiki",
+          lw: range(m["Line weight (kg)"]), cw: range(m["Casting Weight (g)"]||m["Lure weight (g)"]),
+          drag: num(m["Max. Drag (kg)"]), test: num(m["Test weight (kg.)"]||m["Test (kg.)"]), x:[]});
+      });
+    });
+  });
+  return out;
+}
+const ROD_GUIDE = {"Spinning rods":"spinning rods","Casting rods":"casting rods","Bottom rods":"bottom / feeder rods","Feeder rods":"bottom / feeder rods","Carp rods":"carp rods","Saltwater rods":"saltwater spinning","Match rods":"float rods","Telescopic rods":"float rods","Spod rods":"carp rods"};
+function guideEntry(catId, nameStart){ const c=ITEM_CATS.find(c=>c.id===catId); return c&&Array.isArray(c.items)? c.items.find(i=>i.n.toLowerCase().startsWith(nameStart)) : null; }
+function gearUse(o){
+  const sp=o.sp||{};
+  if(o.f==="rod"){
+    const g=guideEntry("rods",(ROD_GUIDE[o.s]||"spinning rods"));
+    const parts=[];
+    if(g) parts.push(g.h);
+    if(o.cw) parts.push(`Casting weight ${o.cw[0]}–${o.cw[1]} g: use lures, rigs or feeders inside this range. Heavier risks breaking the rod on the cast, lighter casts short.`);
+    if(o.lw) parts.push(`Line weight ${o.lw[0]}–${o.lw[1]} kg: use main line with a test in this range, ideally near ${o.lw[1]} kg. Pair it with a reel whose max drag is at least ${o.lw[1]} kg.`);
+    if(sp.Action) parts.push(`${sp.Action} action: ${/fast/i.test(sp.Action)?"stiff with a sensitive tip, good for lures and quick hooksets":/slow|moderate/i.test(sp.Action)?"bends deeper, which cushions head-shakes and big fish":"all-round bend"}.`);
+    return {what:o.desc||`${o.s.replace(/s$/,"")}.`, how:parts.join(" ")};
+  }
+  if(o.f==="reel"){
+    const parts=[];
+    if(o.drag) parts.push(`Max drag ${o.drag} kg: pair it with line up to about ${o.drag} kg test and rods whose line weight tops out near that.`);
+    const gr=num(sp["Gear Ratio"]); if(gr) parts.push(`Gear ratio ${sp["Gear Ratio"]}: ${gr>=6?"fast retrieve, great for lures and covering water":gr<=5?"slower but more cranking power for big fish and deep-diving lures":"all-round speed"}.`);
+    if(sp["Line Capacity (mm/m)"]) parts.push(`Line capacity: ${sp["Line Capacity (mm/m)"]}.`);
+    if(/saltwater/i.test(o.s)) parts.push("Saltwater reel: use it with saltwater rods and lines in Japan, Maldives and Norway.");
+    if(/casting/i.test(o.s)) parts.push("Baitcasting reel: only fits casting rods.");
+    return {what:o.desc||o.s.replace(/s$/,""), how:parts.join(" ")};
+  }
+  if(o.f==="line"){
+    const g=guideEntry("lines", /braid/i.test(o.s)?"braid":/fluoro/i.test(o.s)?"fluorocarbon":/mono/i.test(o.s)?"mono":"braid");
+    const parts=[]; if(g) parts.push(g.h);
+    if(o.test) parts.push(`${o.test} kg test: use it on rods whose line weight range includes ${o.test} kg, and set reel drag below ${o.test} kg.`);
+    parts.push("Bigger spools cost more but last longer before you need to re-spool.");
+    return {what:o.desc||o.s, how:parts.join(" ")};
+  }
+  if(o.f==="leader"){
+    const n=(o.n||"").toLowerCase();
+    const kind=/titan/.test(n)?"Titanium (bite-proof)":/steel|wire/.test(n)?"Steel (bite-proof)":/fluoro/.test(n)?"Fluorocarbon (low visibility)":"Leader";
+    return {what:`${kind} leader.${o.desc?" "+o.desc:""}`, how:`${/titan|steel|wire/.test(n)?"Use it for toothy fish: pike, muskie, piranha, payara, tigerfish, barracuda, wahoo and sharks.":"Use it between your main line and lure/hook for line-shy fish in clear water."}${o.test?` Test ${o.test} kg: keep it at or slightly below your main line's test.`:""}`};
+  }
+  if(o.f==="groundbait"){
+    return {what:o.desc||"Groundbait that attracts fish to your swim.", how:`Load it into a feeder (or throw it in) and keep casting to the same spot to build a feeding area.${sp["Target Fish"]?" Targets: "+sp["Target Fish"]+".":""}${sp.Ponds?" Best waterways: "+sp.Ponds+".":""}${sp.Temperature?" Water temperature: "+sp.Temperature+".":""}`};
+  }
+  return {what:o.desc||o.s, how:""};
+}
+function setupMatches(o){
+  if(!CAT) return "";
+  const lv=state.level;
+  const okLv=x=>lv==null||x.lv==null||x.lv<=lv;
+  const best=(arr,score)=>arr.filter(x=>showItem(x.pc)&&okLv(x)&&x.c!=null).sort(score).slice(0,4);
+  const row=x=>`<button class="pill" data-itemgo="${esc(x.i)}">${famIcon(x.f)} ${esc(x.n)} · ${lvTxt(x)} · ${priceTxt(x)}</button>`;
+  if(o.f==="rod" && o.lw){
+    const [lo,hi]=o.lw; const salt=/saltwater/i.test(o.s), cast=/casting/i.test(o.s);
+    const lines=best(CAT.items.filter(x=>x.f==="line"&&x.test&&x.test>=lo&&x.test<=hi&&(/saltwater/i.test(x.s)===salt)),(a,b)=>b.test-a.test||a.c-b.c);
+    const reels=best(CAT.items.filter(x=>x.f==="reel"&&x.drag&&x.drag>=hi*0.9&&(cast?/casting/i.test(x.s):salt?/saltwater/i.test(x.s):/spinning/i.test(x.s))),(a,b)=>a.drag-b.drag||a.c-b.c);
+    if(!lines.length&&!reels.length) return "";
+    return `<h3>Build a balanced setup</h3><p class="lead">Lines inside this rod's ${lo}–${hi} kg range and reels with enough drag${lv!=null?`, at or below level ${lv}`:""}:</p>
+      ${reels.length?`<div class="pills">${reels.map(row).join("")}</div>`:""}${lines.length?`<div class="pills" style="margin-top:6px">${lines.map(row).join("")}</div>`:""}`;
+  }
+  if(o.f==="reel" && o.drag){
+    const cast=/casting/i.test(o.s), salt=/saltwater/i.test(o.s);
+    const rods=best(CAT.items.filter(x=>x.f==="rod"&&x.lw&&x.lw[1]<=o.drag*1.1&&x.lw[1]>=o.drag*0.6&&(cast?/casting/i.test(x.s):salt?/saltwater/i.test(x.s):!/casting|saltwater/i.test(x.s))),(a,b)=>b.lw[1]-a.lw[1]);
+    return rods.length?`<h3>Rods that match this reel</h3><div class="pills">${rods.map(row).join("")}</div>`:"";
+  }
+  return "";
 }
 
 /* ---------- ITEMS (type guide) ---------- */
