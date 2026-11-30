@@ -32,6 +32,13 @@ When Norway reaches Switch, change `plat:"pc"` to `plat:"all"` on Skårland Fjor
 ---
 Unofficial fan project. Not affiliated with Fishing Planet LLC. Data sources: fishingplanetdb.wiki, official Fishing Planet news (Steam / fishingplanet.com), the Nintendo eShop listing. Data current to Nov 30, 2026.
 
+### v3 changes
+- **Full item catalog: all 2,143 tackle items** (lures, baits, boilies & pellets, hooks, jigheads, sinkers, keepnets, addons) with level, price, how to get, full specs, which fish each one catches, and plain-English "what it is / how to use it"
+- **Refreshes every day automatically** (`scripts/update_items.py`, run by `.github/workflows/update-data.yml`). The app downloads the new data on its own, so you don't need a new APK
+- Every fish shows "Tackle that catches it", with the best picks for your level
+- Switch mode also hides the ~257 PC-only items (level 101+ and Norway gear)
+- Rods, reels, lines, floats and boats aren't in any public database, so they're covered as type guides under *How items work*
+
 ### v2 changes
 - Switch mode now fully hides PC-only fish, waterways, items, setups, licenses and text, with a red Switch theme and mode banner (PC mode is blue)
 - PC/Switch availability chips on every fish and location
