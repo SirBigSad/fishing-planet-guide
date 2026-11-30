@@ -8,30 +8,18 @@ jobs:
     steps:
       - run: |
           UA="Mozilla/5.0 (FP-Guide data refresh; github.com/SirBigSad/fishing-planet-guide)"
-          curl -sL -A "$UA" https://fishingplanetdb.wiki/sitemap.xml -o sm.xml
-          echo "URL patterns:"; grep -oE '<loc>[^<]+' sm.xml | sed 's#<loc>https://fishingplanetdb.wiki##' | awk -F/ '{print "/"$2"/"$3}' | sort | uniq -c | sort -rn | head -30
-          grep -oE '<loc>[^<]+tackle/[^<]+' sm.xml | head -5
-          ITEM=$(grep -oE '<loc>[^<]+tackle/lure/[^<]+' sm.xml | grep -v page | head -1 | sed 's/<loc>//'); echo "ITEM=$ITEM"
-          curl -sL -A "$UA" "$ITEM" -o i.html
           curl -sL -A "$UA" https://fishingplanetdb.wiki/tackle/all -o all.html
           python3 - <<'PY'
-          import re,html,json
-          for fn in ['all.html','i.html']:
-              s=open(fn,encoding='utf8',errors='ignore').read()
-              print("=====",fn,len(s))
-              for m in re.findall(r'<script type="application/ld\+json">(.*?)</script>',s,flags=re.S):
-                  print("LDJSON:",m[:1200]); print()
-              # RSC payload
-              chunks=re.findall(r'self\.__next_f\.push\(\[1,"(.*?)"\]\)',s,flags=re.S)
-              txt=''.join(chunks)
-              try: txt=json.loads('"'+txt+'"')
-              except Exception as e: print("decode err",e)
-              i=txt.find('unlock'); print("RSC len",len(txt),"unlock at",i)
-              for kw in ['"level"','unlockLevel','"price"','baitcoin','description','"category"','"type"']:
-                  j=txt.find(kw); print(kw,j, repr(txt[max(0,j-300):j+400]) if j>=0 else '')
-          s=open('i.html',encoding='utf8',errors='ignore').read()
-          t=re.sub(r'<script.*?</script>|<style.*?</style>','',s,flags=re.S); t=re.sub(r'<[^>]+>','\n',t); t=html.unescape(t)
-          lines=[l.strip() for l in t.split('\n') if l.strip()]
-          k=[i for i,l in enumerate(lines) if l=='Home'][:1]
-          print("\n".join(lines[(k[0] if k else 0):(k[0] if k else 0)+150]))
+          import re,json
+          s=open('all.html',encoding='utf8',errors='ignore').read()
+          for m in re.findall(r'<script type="application/ld\+json">(.*?)</script>',s,flags=re.S):
+              print("LDJSON:",m[:700]); print()
+          chunks=re.findall(r'self\.__next_f\.push\(\[1,"((?:[^"\\]|\\.)*)"\]\)',s,flags=re.S)
+          txt=''.join(json.loads('"'+c+'"') for c in chunks)
+          print("RSC len",len(txt))
+          for kw in ['Barbless Nano Spoon','unlock','baitcoin','"level"','floating','description','"kind"','"image"']:
+              j=txt.find(kw); print("\n#####",kw,j); 
+              if j>=0: print(txt[max(0,j-500):j+900])
+          # also html snippet around first item
+          j=s.find('Barbless'); print("\n##### HTML around item:\n", s[max(0,j-1500):j+1500])
           PY
