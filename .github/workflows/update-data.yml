@@ -7,7 +7,7 @@ on:
     - cron: '17 9 * * *'   # every day ~4:17 AM Detroit time
   workflow_dispatch:
   push:
-    paths: ['scripts/update_items.py', '.github/workflows/update-data.yml']
+    paths: ['scripts/update_items.py', 'scripts/update_gear.py', '.github/workflows/update-data.yml']
 
 permissions:
   contents: write
@@ -25,13 +25,15 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Download latest items
+      - name: Download latest tackle (fishingplanetdb.wiki)
         run: python3 scripts/update_items.py
+      - name: Download latest rods, reels, lines, leaders, groundbait (official wiki)
+        run: python3 scripts/update_gear.py || echo "gear refresh failed - keeping previous gear data"
       - name: Commit if changed
         run: |
           git config user.name "fp-guide-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add items.json items.js data/details_cache.json
+          git add items.json items.js data/details_cache.json gear.json gear.js 2>/dev/null || git add items.json items.js data/details_cache.json
           if git diff --cached --quiet; then echo "No changes"; exit 0; fi
           git commit -m "Daily item data refresh"
           git pull --rebase -q origin main && git push origin main

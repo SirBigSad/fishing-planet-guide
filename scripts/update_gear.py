@@ -99,6 +99,11 @@ def parse_page(title):
     series, cur = [], None
     for t in re.findall(r"<table.*?</table>", h, flags=re.S):
         rows = table_rows(t)
+        if rows and rows[0] and rows[0][0][0].lower().startswith("quiver tip") and series:
+            vals = [c[0] for r in rows for c in r if re.match(r"^\d+(\.\d+)?$", c[0])]
+            g = [v for r in rows if r and r[0][0] == "(g)" for v in [c[0] for c in r[1:]]]
+            if g: series[-1]["quiver"] = g
+            continue
         spec = parse_spec(rows)
         if spec is not None:
             if cur is None: cur = {"name": title, "desc": "", "tech": []}
@@ -148,12 +153,6 @@ def main():
         if title == "Main page": continue
         series, links = parse_page(title)
         time.sleep(0.4)
-        if title == "Feeder rods":
-            d = api(action="parse", page=title, prop="text")
-            ts = re.findall(r"<table.*?</table>", d["parse"]["text"], flags=re.S)
-            for t in ts[:3]:
-                for r in table_rows(t)[:14]: print("   DBG", [c[0][:40] for c in r])
-                print("   DBG ---")
         if series:
             n = sum(len(s["models"]) for s in series)
             print(f"  {title}: {len(series)} series, {n} models | keys: {list(series[0]['models'][0].keys())[:10]}")
