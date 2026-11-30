@@ -8,6 +8,9 @@ API = "https://wiki.fishingplanet.com/api.php"
 UA = "FP-Guide data refresh (https://github.com/SirBigSad/fishing-planet-guide)"
 LANG_SUFFIX = re.compile(r"/(ru|uk|de|fr|es|pl|pt|it|zh|ja|tr|cs|nl|ko|en|hu|sv|fi|ro|pt-br|zh-hans|zh-hant)$")
 SEED_PAGES = ["Tutorial", "Fish Monsters Mission"]
+# Switch is behind PC: it hasn't received the Norway update (Dec 18, 2025) or anything after it.
+# Missions that weren't on the wiki before this date are flagged as PC-only ("new").
+SWITCH_BASELINE = "2025-12-15T00:00:00Z"
 
 def api(**params):
     params.update(format="json", formatversion="2")
@@ -83,8 +86,16 @@ def parse_rewards_html(cell):
         else: r["items"].append(txt)
     return r
 
-def parse_page(title):
-    d = api(action="parse", page=title, prop="text", redirects=1)
+def baseline_titles(title):
+    """Mission titles on this page as of SWITCH_BASELINE (None if the page didn't exist yet)."""
+    d = api(action="query", prop="revisions", titles=title, rvlimit="1", rvstart=SWITCH_BASELINE, rvdir="older", rvprop="ids|timestamp", redirects=1)
+    pages = d.get("query", {}).get("pages", [])
+    if not pages or not pages[0].get("revisions"): return None
+    rev = pages[0]["revisions"][0]["revid"]
+    return {m["t"].lower() for m in parse_page(title, oldid=rev)}
+
+def parse_page(title, oldid=None):
+    d = api(action="parse", oldid=oldid, prop="text") if oldid else api(action="parse", page=title, prop="text", redirects=1)
     p = d.get("parse")
     if not p: return []
     h = p["text"]
@@ -129,8 +140,12 @@ def main():
     for title in pages:
         ms = parse_page(title)
         time.sleep(0.4)
+        old = baseline_titles(title)
+        time.sleep(0.4)
+        for m in ms:
+            m["new"] = (old is None) or (m["t"].lower() not in old)
         if ms:
-            print(f"  {title}: {len(ms)} missions")
+            print(f"  {title}: {len(ms)} missions, {sum(m['new'] for m in ms)} newer than Switch baseline")
             allm += ms
     seen, out = set(), []
     for m in allm:
