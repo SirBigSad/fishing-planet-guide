@@ -1,0 +1,19 @@
+name: Probe data source
+on:
+  push:
+    paths: ['.github/workflows/probe.yml']
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          UA="FP-Guide data refresh (https://github.com/SirBigSad/fishing-planet-guide)"
+          q(){ echo; echo "################ $1"; curl -sL -A "$UA" "$1" | head -c ${2:-2500}; echo; }
+          for W in https://wiki.fishingplanet.com https://fishingplanet.miraheze.org; do
+            q "$W/api.php?action=query&meta=siteinfo&siprop=statistics&format=json" 800
+            q "$W/w/api.php?action=query&meta=siteinfo&siprop=statistics&format=json" 800
+            q "$W/api.php?action=query&list=allcategories&aclimit=200&acprop=size&format=json" 6000
+            q "$W/w/api.php?action=query&list=allcategories&aclimit=200&acprop=size&format=json" 6000
+          done
+          q "https://wiki.fishingplanet.com/index.php?title=Rods" 400
+          q "https://fishingplanet.miraheze.org/wiki/Rods" 400
