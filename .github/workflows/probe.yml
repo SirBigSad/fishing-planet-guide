@@ -1,0 +1,21 @@
+name: Probe data source
+on:
+  push:
+    paths: ['.github/workflows/probe.yml']
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          UA="FP-Guide data refresh (https://github.com/SirBigSad/fishing-planet-guide)"
+          A="https://wiki.fishingplanet.com/api.php"
+          q(){ echo; echo "################ $1"; curl -sL -A "$UA" "$A?$1&format=json&formatversion=2" | python3 -c "import sys,json;d=json.load(sys.stdin);print(json.dumps(d,ensure_ascii=False)[:${2:-3000}])"; }
+          q "action=query&list=search&srsearch=mission&srlimit=50&srwhat=title" 4000
+          q "action=query&list=search&srsearch=missions&srlimit=30" 4000
+          q "action=parse&page=Lone_Star_Lake_-_Texas&prop=sections|links" 5000
+          q "action=parse&page=Mudwater_River_-_Missouri&prop=sections" 2500
+          for u in https://fishingplanetdb.wiki/missions https://fishingplanetdb.wiki/waterways/mudwater-river https://fishingplanetdb.wiki/llms.txt; do echo "################ $u"; curl -sL -A "$UA" -w "\nHTTP %{http_code}\n" "$u" | python3 -c "
+          import sys,re,html
+          s=sys.stdin.read(); t=re.sub(r'<script.*?</script>|<style.*?</style>','',s,flags=re.S); t=re.sub(r'<[^>]+>','\n',t); t=html.unescape(t)
+          L=[l.strip() for l in t.split('\n') if l.strip()]
+          print('\n'.join(L[:160])[:5000])"; done
