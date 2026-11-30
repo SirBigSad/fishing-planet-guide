@@ -9,13 +9,27 @@ jobs:
       - run: |
           UA="FP-Guide data refresh (https://github.com/SirBigSad/fishing-planet-guide)"
           A="https://wiki.fishingplanet.com/api.php"
-          q(){ echo; echo "################ $1"; curl -sL -A "$UA" "$A?$1&format=json&formatversion=2" | python3 -c "import sys,json;d=json.load(sys.stdin);print(json.dumps(d,ensure_ascii=False)[:${2:-3000}])"; }
-          q "action=query&list=search&srsearch=mission&srlimit=50&srwhat=title" 4000
-          q "action=query&list=search&srsearch=missions&srlimit=30" 4000
-          q "action=parse&page=Lone_Star_Lake_-_Texas&prop=sections|links" 5000
-          q "action=parse&page=Mudwater_River_-_Missouri&prop=sections" 2500
-          for u in https://fishingplanetdb.wiki/missions https://fishingplanetdb.wiki/waterways/mudwater-river https://fishingplanetdb.wiki/llms.txt; do echo "################ $u"; curl -sL -A "$UA" -w "\nHTTP %{http_code}\n" "$u" | python3 -c "
-          import sys,re,html
-          s=sys.stdin.read(); t=re.sub(r'<script.*?</script>|<style.*?</style>','',s,flags=re.S); t=re.sub(r'<[^>]+>','\n',t); t=html.unescape(t)
-          L=[l.strip() for l in t.split('\n') if l.strip()]
-          print('\n'.join(L[:160])[:5000])"; done
+          for s in "Catch%20and%20take" "Travel%20to" "mission%20rewards" "Missions%20Rewards"; do
+          curl -sL -A "$UA" "$A?action=query&list=search&srsearch=$s&srlimit=100&srprop=size&format=json&formatversion=2" | python3 -c "
+          import sys,json;d=json.load(sys.stdin);q=d['query'];print('### $s total',q['searchinfo']['totalhits']);print([ (r['title'],r['size']) for r in q['search'] if not r['title'].endswith(('/ru','/uk','/de','/fr','/es','/pl','/pt','/it','/zh','/ja','/tr','/cs','/nl','/ko'))])"
+          done
+          curl -sL -A "$UA" "$A?action=parse&page=Tutorial&prop=text&format=json&formatversion=2" -o t.json
+          python3 - <<'PY'
+          import json,re,html
+          h=json.load(open('t.json'))['parse']['text']
+          print("TUTORIAL html", len(h), "tables", h.count("<table"))
+          t=re.sub(r'<script.*?</script>|<style.*?</style>','',h,flags=re.S)
+          t=re.sub(r'</(tr|p|div|li|h\d)>','\n',t); t=re.sub(r'<td[^>]*>',' | ',t); t=re.sub(r'<[^>]+>','',t); t=html.unescape(t)
+          L=[re.sub(r'\s+',' ',l).strip() for l in t.split('\n') if l.strip()]
+          print('\n'.join(L[:90]))
+          PY
+          curl -sL -A "$UA" "$A?action=parse&page=Fish_Monsters_Mission&prop=text&format=json&formatversion=2" -o m.json
+          python3 - <<'PY'
+          import json,re,html
+          h=json.load(open('m.json'))['parse']['text']
+          print("\nMONSTERS html", len(h), "tables", h.count("<table"))
+          t=re.sub(r'<script.*?</script>|<style.*?</style>','',h,flags=re.S)
+          t=re.sub(r'</(tr|p|div|li|h\d)>','\n',t); t=re.sub(r'<td[^>]*>',' | ',t); t=re.sub(r'<[^>]+>','',t); t=html.unescape(t)
+          L=[re.sub(r'\s+',' ',l).strip() for l in t.split('\n') if l.strip()]
+          print('\n'.join(L[:70]))
+          PY
