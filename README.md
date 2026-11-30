@@ -32,6 +32,11 @@ When Norway reaches Switch, change `plat:"pc"` to `plat:"all"` on Skårland Fjor
 ---
 Unofficial fan project. Not affiliated with Fishing Planet LLC. Data sources: fishingplanetdb.wiki, official Fishing Planet news (Steam / fishingplanet.com), the Nintendo eShop listing. Data current to Nov 30, 2026.
 
+### v5 changes
+- **Level 1 → Max roadmap** (Guide tab): 10 stages (Switch stops at Lv 100, PC adds Norway up to Lv 110), free-to-play only. Each stage has where to fish, goals, target fish, setups, what to buy and what to skip, plus live "strongest gear unlocked at this level" picks from the item catalog. It opens your current stage automatically
+- 13 free-to-play golden rules
+- Mode banner is now solid and sits exactly under the header
+
 ### v4 changes
 - **Rods, reels, lines, leaders and groundbait added**: about 1,370 models from the official Fishing Planet wiki (wiki.fishingplanet.com), with the developer's description, technologies, full specs (length, casting weight, line weight, action, gear ratio, max drag, line capacity, test, diameter…), level, price or how to get it
 - **"Build a balanced setup"** on every rod: matching reels (enough drag) and lines (inside the rod's line-weight range) at your level; every reel shows rods that fit it

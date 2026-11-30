@@ -32,7 +32,7 @@ const state = {
   level: store.get("level",null),
   sort: store.get("sort","az"),
   q:"", water:"", cls:"", view:"all",
-  itemView: store.get("itemView","catalog"), iq:"", ifam:"", ilt:"", imine:false, isort:"lvl", ifish:"", ishow:60
+  itemView: store.get("itemView","catalog"), iq:"", ifam:"", ilt:"", imine:false, isort:"lvl", ifish:"", ishow:60, guideView: store.get("guideView","road")
 };
 
 const $ = (s,el=document)=>el.querySelector(s);
@@ -68,6 +68,7 @@ function updateProgress(){
 /* ---------- mode banner + theme ---------- */
 function updateBanner(){
   document.body.dataset.plat = state.plat;
+  const hdr=$(".top"); if(hdr) $("#modebar").style.top = hdr.offsetHeight+"px";
   const pcFish = FISH.filter(f=>f.pcOnly).length;
   const b = $("#modebar");
   if(isSwitch()) b.innerHTML = `🎮 <b>Switch mode</b> — only content you can get on Nintendo Switch. ${pcFish} PC-only fish and Skårland Fjord are hidden.`;
@@ -92,7 +93,7 @@ document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>setTab(b.data
 document.querySelectorAll(".seg button").forEach(b=>b.onclick=()=>setPlat(b.dataset.plat));
 
 function render(){
-  ({fish:renderFish, places:renderPlaces, items:()=>state.itemView==="guide"?renderItemGuide():renderCatalog(), setups:renderSetups, platform:renderPlatform, guide:renderGuide}[state.tab]||renderFish)();
+  ({fish:renderFish, places:renderPlaces, items:()=>state.itemView==="guide"?renderItemGuide():renderCatalog(), setups:renderSetups, platform:renderPlatform, guide:()=>state.guideView==="tips"?renderGuide():renderRoadmap()}[state.tab]||renderFish)();
 }
 
 /* ---------- level bar ---------- */
@@ -700,16 +701,82 @@ function renderPlatform(){
   wireCards(view, renderPlatform);
 }
 
+/* ---------- LEVEL ROADMAP (free-to-play) ---------- */
+function stagePicks(lv){
+  if(!CAT) return "";
+  const buyable=o=>showItem(o.pc)&&o.c!=null&&o.lv!=null&&o.lv<=lv;
+  const best=(filter,score)=>CAT.items.filter(o=>buyable(o)&&filter(o)).sort(score)[0];
+  const picks=[
+    ["Spinning rod", best(o=>o.f==="rod"&&/^spinning/i.test(o.s)&&o.lw,(a,b)=>b.lw[1]-a.lw[1]||a.c-b.c)],
+    ["Bottom/feeder rod", best(o=>o.f==="rod"&&/bottom|feeder/i.test(o.s)&&o.lw,(a,b)=>b.lw[1]-a.lw[1]||a.c-b.c)],
+    ["Casting rod", lv>=10? best(o=>o.f==="rod"&&/^casting/i.test(o.s)&&o.lw,(a,b)=>b.lw[1]-a.lw[1]||a.c-b.c) : null],
+    ["Saltwater rod", lv>=50? best(o=>o.f==="rod"&&/saltwater/i.test(o.s)&&o.lw,(a,b)=>b.lw[1]-a.lw[1]||a.c-b.c) : null],
+    ["Spinning reel", best(o=>o.f==="reel"&&/spinning/i.test(o.s)&&o.drag,(a,b)=>b.drag-a.drag||a.c-b.c)],
+    ["Saltwater reel", lv>=50? best(o=>o.f==="reel"&&/saltwater/i.test(o.s)&&o.drag,(a,b)=>b.drag-a.drag||a.c-b.c) : null],
+    ["Braid", best(o=>o.f==="line"&&/braid/i.test(o.s)&&o.test,(a,b)=>b.test-a.test||a.c-b.c)],
+    ["Keepnet", best(o=>o.f==="keepnet"&&(o.cap||0)>0,(a,b)=>(b.cap||0)-(a.cap||0)||a.c-b.c)],
+  ].filter(p=>p[1]);
+  if(!picks.length) return "";
+  return `<p class="lead" style="margin-top:8px">Strongest credit-buy gear unlocked by level ${lv} (from the live item catalog). Tap one for specs and matching parts:</p>
+    <div class="pills">${picks.map(([lbl,o])=>`<button class="pill" data-itemgo="${esc(o.i)}"><b>${lbl}:</b> ${esc(o.n)} · ${priceTxt(o)}</button>`).join("")}</div>`;
+}
+function renderRoadmap(){
+  const sw=isSwitch(); const cap=levelCap();
+  const stages=PROGRESSION.filter(p=>!(sw&&p.pc_only));
+  const lv=state.level;
+  const cur=lv==null? -1 : stages.findIndex(p=>lv>=p.from && lv<(p.to===cap?cap+1:p.to));
+  const W=id=>WATERWAYS.find(w=>w.id===id), F=id=>FISH.find(f=>f.id===id);
+  view.innerHTML = `
+    <h2>Guide</h2>${guideTabs()}
+    ${levelBar()}
+    <div class="box ${sw?"sw":state.plat==="pc"?"pc":""}">
+      <b>${sw?"🎮 Switch":"🖥️ PC"} roadmap: level 1 → ${cap}, without spending real money.</b>
+      ${sw?" Switch currently caps at level 100 and doesn't have Norway yet.":state.plat==="pc"?" PC goes to level 110, and Norway (Skårland Fjord) is the final stage.":" Pick PC or Switch at the top to tailor it (Switch ends at level 100)."}
+      ${cur>=0?`<p>You're on <b>stage ${cur+1}: ${esc(stages[cur].title)}</b>. It's opened below.</p>`:lv==null?`<p>Set your level above and the guide will open your current stage.</p>`:""}
+    </div>
+    <details class="acc"><summary>💡 Free-to-play golden rules (${F2P_RULES.length})</summary><div class="in"><ol style="padding-left:18px;margin:6px 0">${F2P_RULES.map(r=>`<li style="margin:6px 0">${esc(r)}</li>`).join("")}</ol></div></details>
+    <div class="road">
+    ${stages.map((p,i)=>{
+      const done = lv!=null && lv>=p.to && p.to!==cap;
+      const note = sw? p.sw : state.plat==="pc"? p.pc : "";
+      return `<details class="acc stage ${i===cur?"cur":""} ${done?"done":""} ${p.pc_only?"pcstage":""}" ${i===cur?"open":""}>
+        <summary><span><span class="stn">${done?"✓":i+1}</span> ${p.icon} Lv ${p.from}–${p.to} · ${esc(p.title)} ${p.pc_only?platBadge(true):""}</span></summary>
+        <div class="in">
+          <h4>Where to fish</h4>
+          <div class="pills">${p.waters.map(W).filter(w=>w&&waterVisible(w)).map(w=>`<button class="pill" data-goto="${w.id}">${waterIcon(w)} ${esc(w.name)} · Lv ${w.lvl}</button>`).join("")}</div>
+          <h4>Goals</h4><ul>${p.goals.map(g=>`<li>${esc(g)}</li>`).join("")}</ul>
+          <h4>Target fish</h4>
+          <div class="pills">${p.fish.map(F).filter(f=>f&&fishVisible(f)).map(f=>`<button class="pill" data-fishgo="${f.id}">${state.caught.has(f.id)?"✓ ":""}${esc(f.name)}</button>`).join("")}</div>
+          <h4>Setups to bring</h4>
+          <div class="pills">${p.setups.map(k=>`<button class="pill" data-setupgo="${k}">${SETUPS[k].icon} ${esc(SETUPS[k].t.replace(" — Norway",""))}</button>`).join("")}</div>
+          <h4>🛒 What to buy</h4><ul>${p.buy.map(b=>`<li>${esc(b)}</li>`).join("")}</ul>
+          ${stagePicks(p.from===1?5:p.from)}
+          <h4>🚫 Don't waste credits on</h4><ul>${p.avoid.map(b=>`<li>${esc(b)}</li>`).join("")}</ul>
+          ${note?`<div class="box ${sw?"sw":"pc"}">${esc(note)}</div>`:""}
+        </div></details>`;}).join("")}
+    </div>
+    ${sw?`<div class="box sw">🎮 <b>After level 100 on Switch:</b> keep running Maldives and Japan missions for credits, collect every species and Unique for your Trophy Room, and save up. When Norway reaches Switch you'll need about 200k credits for travel, licenses and gear.</div>`:""}
+    <p class="foot">Data updated ${DATA_UPDATED}. Shopping picks update automatically with the item catalog.</p>`;
+  wireLevel(renderRoadmap); wireGuideTabs();
+  view.querySelectorAll("[data-goto]").forEach(b=>b.onclick=()=>openPlace(b.dataset.goto));
+  view.querySelectorAll("[data-fishgo]").forEach(b=>b.onclick=()=>openFish(b.dataset.fishgo));
+  view.querySelectorAll("[data-setupgo]").forEach(b=>b.onclick=()=>openSetup(b.dataset.setupgo));
+  view.querySelectorAll("[data-itemgo]").forEach(b=>b.onclick=()=>openItem(b.dataset.itemgo));
+}
+function guideTabs(){ return `<div class="seg2"><button class="${state.guideView!=="tips"?"on":""}" data-gv="road">🗺️ Level 1 → Max</button><button class="${state.guideView==="tips"?"on":""}" data-gv="tips">📘 How the game works</button></div>`; }
+function wireGuideTabs(){ view.querySelectorAll("[data-gv]").forEach(b=>b.onclick=()=>{state.guideView=b.dataset.gv; store.set("guideView",state.guideView); render();}); }
+
 /* ---------- GUIDE ---------- */
 function renderGuide(){
   view.innerHTML = `
-    <h2>Guide</h2>
+    <h2>Guide</h2>${guideTabs()}
     <p class="lead">What the game doesn't explain well. Tap a topic.</p>
     ${GUIDE.map((g,i)=>`<details class="acc" ${i===0?"open":""}><summary>${esc(g.t)}</summary><div class="in">${pcText(g.b)}</div></details>`).join("")}
     <h3>Your progress</h3>
     <div class="box"><p>Caught fish, targets and your level are saved on this device.</p>
     <div class="actions"><button class="btn" id="exp">Export progress</button><button class="btn" id="imp">Import progress</button><button class="btn" id="rst">Reset</button></div></div>
     <p class="foot">${window.APP_BUILD?`App build ${window.APP_BUILD} · `:""}Unofficial fan guide. Not affiliated with Fishing Planet LLC. Sources: fishingplanetdb.wiki, official Fishing Planet news, Nintendo eShop. Data updated ${DATA_UPDATED}.</p>`;
+  wireGuideTabs();
   $("#exp").onclick=()=>{ const t=JSON.stringify({caught:[...state.caught],targets:[...state.targets],level:state.level}); if(navigator.clipboard) navigator.clipboard.writeText(t).then(()=>msg("Copied! Paste it somewhere safe.")).catch(()=>prompt("Copy this:",t)); else prompt("Copy this:",t); };
   $("#imp").onclick=()=>{ const t=prompt("Paste exported progress:"); if(!t) return; try{ let d=JSON.parse(t); if(Array.isArray(d)) d={caught:d}; state.caught=new Set(d.caught||[]); state.targets=new Set(d.targets||[]); if(d.level) state.level=d.level; store.set("caught",[...state.caught]); store.set("targets",[...state.targets]); store.set("level",state.level); updateProgress(); msg("Imported "+state.caught.size+" caught fish."); }catch(e){ msg("That didn't look right."); } };
   $("#rst").onclick=()=>{ if(confirm("Clear caught fish, targets and level?")){ state.caught=new Set(); state.targets=new Set(); state.level=null; ["caught","targets"].forEach(k=>store.set(k,[])); store.set("level",null); updateProgress(); } };
@@ -738,6 +805,7 @@ function checkUpdate(){
   }).catch(()=>{});
 }
 
+window.addEventListener("resize",()=>{ const h=$(".top"); if(h) $("#modebar").style.top=h.offsetHeight+"px"; });
 /* ---------- boot ---------- */
 loadCatalog();
 setPlat(state.plat);
