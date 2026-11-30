@@ -5,6 +5,7 @@ name: Build Android APK
 on:
   push:
     branches: [ main ]
+    paths-ignore: ['items.json', 'items.js', 'data/**', 'scripts/**', '.github/workflows/update-data.yml', 'README.md']
   workflow_dispatch:
 
 permissions:
@@ -34,6 +35,7 @@ jobs:
 
           # copy the web app into the APK (works offline)
           cp index.html styles.css data.js app.js icon.svg manifest.webmanifest $A/app/src/main/assets/www/
+          [ -f items.js ] && cp items.js $A/app/src/main/assets/www/ || echo 'window.ITEMS_DATA=null;' > $A/app/src/main/assets/www/items.js
           echo "window.APP_BUILD = ${{ github.run_number }};" > $A/app/src/main/assets/www/version.js
 
           cat > $A/settings.gradle <<'G'
