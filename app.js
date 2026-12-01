@@ -131,6 +131,7 @@ function renderFish(){
   view.innerHTML = `
     <h2>Fish</h2>
     ${levelBar()}
+    <div class="unitrow"><span>Units:</span><button class="chip ${state.units==="imperial"?"on":""}" data-units="imperial">lb / oz / ft</button><button class="chip ${state.units!=="imperial"?"on":""}" data-units="metric">kg / g / m</button></div>
     <input class="search" id="q" type="search" placeholder="Search ${avail.length} fish, waterways, baits…" value="${esc(state.q)}" autocomplete="off">
     <div class="chips">${views.map(([k,l])=>`<button class="chip ${state.view===k?"on":""}" data-view="${k}">${l}</button>`).join("")}</div>
     <div class="chips">
@@ -146,7 +147,7 @@ function renderFish(){
   $("#sort").onchange=e=>{state.sort=e.target.value; store.set("sort",state.sort); drawFishList();};
   view.querySelectorAll("[data-cls]").forEach(b=>b.onclick=()=>{state.cls=b.dataset.cls; renderFish();});
   view.querySelectorAll("[data-view]").forEach(b=>b.onclick=()=>{state.view=b.dataset.view; renderFish();});
-  wireLevel(renderFish);
+  wireLevel(renderFish); wireUnits();
   drawFishList();
 }
 function fishMatches(f,q){
@@ -997,11 +998,13 @@ function renderGuide(){
     <h2>Guide</h2>${guideTabs()}
     <p class="lead">What the game doesn't explain well. Tap a topic.</p>
     ${GUIDE.map((g,i)=>`<details class="acc" ${i===0?"open":""}><summary>${esc(g.t)}</summary><div class="in">${pcText(g.b)}</div></details>`).join("")}
+    <h3>Settings</h3>
+    ${unitsSetting()}
     <h3>Your progress</h3>
     <div class="box"><p>Caught fish, targets and your level are saved on this device.</p>
     <div class="actions"><button class="btn" id="exp">Export progress</button><button class="btn" id="imp">Import progress</button><button class="btn" id="rst">Reset</button></div></div>
     <p class="foot">${window.APP_BUILD?`App build ${window.APP_BUILD} · `:""}Unofficial fan guide. Not affiliated with Fishing Planet LLC. Sources: fishingplanetdb.wiki, official Fishing Planet news, Nintendo eShop. Data updated ${DATA_UPDATED}.</p>`;
-  wireGuideTabs();
+  wireGuideTabs(); wireUnits();
   $("#exp").onclick=()=>{ const t=JSON.stringify({caught:[...state.caught],trophy:[...state.trophy],unique:[...state.unique],targets:[...state.targets],level:state.level}); if(navigator.clipboard) navigator.clipboard.writeText(t).then(()=>msg("Copied! Paste it somewhere safe.")).catch(()=>prompt("Copy this:",t)); else prompt("Copy this:",t); };
   $("#imp").onclick=()=>{ const t=prompt("Paste exported progress:"); if(!t) return; try{ let d=JSON.parse(t); if(Array.isArray(d)) d={caught:d}; state.caught=new Set(d.caught||[]); state.targets=new Set(d.targets||[]); state.trophy=new Set(d.trophy||[]); state.unique=new Set(d.unique||[]); store.set("trophy",[...state.trophy]); store.set("unique",[...state.unique]); if(d.level) state.level=d.level; store.set("caught",[...state.caught]); store.set("targets",[...state.targets]); store.set("level",state.level); updateProgress(); msg("Imported "+state.caught.size+" caught fish."); }catch(e){ msg("That didn't look right."); } };
   $("#rst").onclick=()=>{ if(confirm("Clear caught fish, targets and level?")){ state.caught=new Set(); state.trophy=new Set(); state.unique=new Set(); state.targets=new Set(); state.level=null; ["caught","trophy","unique","targets"].forEach(k=>store.set(k,[])); store.set("level",null); updateProgress(); } };
@@ -1031,6 +1034,65 @@ function checkUpdate(){
 }
 
 window.addEventListener("resize",()=>{ const h=$(".top"); if(h) $("#modebar").style.top=h.offsetHeight+"px"; });
+/* ---------- UNITS (imperial by default) ---------- */
+state.units = store.get("units","imperial");
+const NUM = "(\\d+(?:[.,]\\d+)?)";
+const UNIT_RE = new RegExp(NUM+"(?:\\s*[–-]\\s*"+NUM+")?\\s*(kg|g|km|cm|mm|m|°C)(?![a-zA-Z])","g");
+const f1 = x => (Math.round(x*10)/10).toString();
+function fmtLb(x){ return x<10? f1(x) : Math.round(x).toString(); }
+function fmtOz(x){ return x<1? (Math.round(x*100)/100).toString() : f1(x); }
+function conv(v,u){
+  v=parseFloat(String(v).replace(",","."));
+  switch(u){
+    case "kg": return [fmtLb(v*2.20462),"lb"];
+    case "g": return [fmtOz(v*0.035274),"oz"];
+    case "m": return v>=30? [Math.round(v*1.09361).toString(),"yds"] : [f1(v*3.28084),"ft"];
+    case "km": return [f1(v*0.621371),"mi"];
+    case "cm": return [f1(v/2.54),"in"];
+    case "mm": return [(Math.round(v/25.4*1000)/1000).toString().replace(/^0/,""),"in"];
+    case "°C": return [Math.round(v*9/5+32).toString(),"°F"];
+  }
+  return [v,u];
+}
+function toImperial(s){
+  if(!s || !/\d/.test(s)) return s;
+  // drop metric already given in brackets after an imperial value, e.g. "1.1 Lb (0.5 kg)"
+  s = s.replace(/((?:lb|lbs|oz|ft|in|yds?|")\.?)\s*\(\s*[\d.,\s–-]+\s*(?:kg|g|m|cm|mm)\s*\)/gi,"$1");
+  // drop an imperial bracket after a metric value, e.g. "23–45 kg (50–100 lb)", we re-convert it
+  s = s.replace(/((?:kg|g|m|cm|mm))\s*\(\s*[\d.,\s–-]+\s*(?:lb|lbs|oz|ft|in|yds?)\.?\s*\)/gi,"$1");
+  return s.replace(UNIT_RE,(all,a,b,u)=>{
+    const [x,uu]=conv(a,u);
+    if(b){ const [y]=conv(b,u); return `${x}–${y} ${uu}`; }
+    return `${x} ${uu}`;
+  });
+}
+const KEY_UNIT = /\((kg|g|m|cm|mm|°C)\.?\)/i;
+function convertNode(root){
+  if(state.units!=="imperial" || !root) return;
+  // spec tables: unit lives in the label, numbers in the value
+  root.querySelectorAll && root.querySelectorAll(".spec dt").forEach(dt=>{
+    const m=dt.textContent.match(KEY_UNIT); const dd=dt.nextElementSibling;
+    if(!m||!dd||dd.dataset.cv) return;
+    const u=m[1].toLowerCase()==="°c"?"°C":m[1].toLowerCase();
+    const raw=dd.textContent.trim();
+    if(/^[\d.,\s–-]+$/.test(raw)){
+      const parts=raw.split(/\s*[–-]\s*/).filter(Boolean);
+      const cv=parts.map(p=>conv(p,u)); dd.textContent=cv.map(c=>c[0]).join(" – "); 
+      dt.textContent=dt.textContent.replace(KEY_UNIT,`(${cv[0][1]})`);
+    }
+    dd.dataset.cv=1;
+  });
+  const w=document.createTreeWalker(root.nodeType===3?root.parentNode:root, NodeFilter.SHOW_TEXT, null);
+  const nodes=[]; while(w.nextNode()) nodes.push(w.currentNode);
+  nodes.forEach(n=>{ if(n.parentNode && /^(SCRIPT|STYLE|TEXTAREA)$/.test(n.parentNode.nodeName)) return; const t=toImperial(n.data); if(t!==n.data) n.data=t; });
+}
+const unitObserver = new MutationObserver(muts=>{ muts.forEach(m=>m.addedNodes.forEach(n=>{ if(n.nodeType===1) convertNode(n); else if(n.nodeType===3){ const t=toImperial(n.data); if(state.units==="imperial"&&t!==n.data) n.data=t; } })); });
+unitObserver.observe(document.body,{childList:true,subtree:true});
+function unitsSetting(){
+  return `<div class="box"><b>📏 Units</b><div class="seg2" style="margin:8px 0 0"><button class="${state.units==="imperial"?"on":""}" data-units="imperial">Imperial (lb, oz, ft, in)</button><button class="${state.units!=="imperial"?"on":""}" data-units="metric">Metric (kg, g, m)</button></div></div>`;
+}
+function wireUnits(){ view.querySelectorAll("[data-units]").forEach(b=>b.onclick=()=>{ state.units=b.dataset.units; store.set("units",state.units); render(); }); }
+
 /* ---------- boot ---------- */
 loadCatalog();
 loadMissions();

@@ -191,3 +191,7 @@ ul.tips li{margin:6px 0}
 .ctog.u.on{border-style:solid;background:rgba(246,196,83,.18);color:var(--accent2);border-color:rgba(246,196,83,.6)}
 .btn.ctogbig.t.on{background:rgba(63,193,201,.2);border-color:#3fc1c9;color:#3fc1c9}
 .btn.ctogbig.u.on{background:rgba(246,196,83,.2);border-color:var(--accent2);color:var(--accent2)}
+.unitrow{display:flex;align-items:center;gap:8px;margin:-4px 0 10px;font-size:13px;color:var(--muted)}
+.unitrow .chip{padding:4px 10px}
+#progress{white-space:nowrap;font-size:11.5px;letter-spacing:-.1px}
+.brand{min-width:0}
